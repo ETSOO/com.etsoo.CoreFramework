@@ -25,7 +25,7 @@ namespace com.etsoo.MessageQueue.LocalRabbitMQ
         {
             var connection = await LocalRabbitMQUtils.CreateConnectionAsync(_options, cancellationToken);
 
-            using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(true, true), cancellationToken);
+            await using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(true, true), cancellationToken);
 
             var exchange = _options.Exchange;
             var routingKey = _options.RoutingKey;

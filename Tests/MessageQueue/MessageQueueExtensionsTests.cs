@@ -1,5 +1,7 @@
 ﻿using com.etsoo.CoreFramework.Models;
 using com.etsoo.MessageQueue;
+using com.etsoo.Utils;
+using System.Text.Json;
 
 namespace Tests.MessageQueue
 {
@@ -10,7 +12,7 @@ namespace Tests.MessageQueue
         public async Task BytesTransformationTest()
         {
             var data = new SimpleData { Num = 1, Bool = true };
-            var bytes = await MessageQueueUtils.ToJsonBytesAsync(data, default);
+            ReadOnlyMemory<byte> bytes = JsonSerializer.SerializeToUtf8Bytes(data, SharedUtils.JsonDefaultSerializerOptions);
             var json = bytes.ToJsonString();
             Assert.AreEqual("""{"num":1,"bool":true}""", json);
 
@@ -34,7 +36,7 @@ namespace Tests.MessageQueue
                 State = "state"
             };
 
-            var bytes = await MessageQueueUtils.ToJsonBytesAsync(data, ModelJsonSerializerContext.Default.AuthRequest);
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(data, ModelJsonSerializerContext.Default.AuthRequest);
             var message = await MessageQueueUtils.FromJsonBytesAsync(bytes, ModelJsonSerializerContext.Default.AuthRequest);
 
             Assert.IsNotNull(message);

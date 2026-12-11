@@ -12,57 +12,6 @@ namespace com.etsoo.MessageQueue
     public static class MessageQueueUtils
     {
         /// <summary>
-        /// Async model to JSON bytes
-        /// 异步模型到 JSON 字节
-        /// </summary>
-        /// <typeparam name="T">Generic model type</typeparam>
-        /// <param name="model">Model</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Result</returns>
-        [RequiresDynamicCode("ToJsonBytesAsync 'T' may require dynamic access otherwise can break functionality when trimming application code")]
-        [RequiresUnreferencedCode("ToJsonBytesAsync 'T' may require dynamic access otherwise can break functionality when trimming application code")]
-        public static async Task<ReadOnlyMemory<byte>> ToJsonBytesAsync<T>(T model, CancellationToken cancellationToken = default)
-        {
-            return await ToJsonBytesAsync(model, SharedUtils.JsonDefaultSerializerOptions, cancellationToken);
-        }
-
-        /// <summary>
-        /// Async model to JSON bytes
-        /// 异步模型到 JSON 字节
-        /// </summary>
-        /// <typeparam name="T">Generic model type</typeparam>
-        /// <param name="model">Model</param>
-        /// <param name="options">Json options</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Result</returns>
-        [RequiresDynamicCode("ToJsonBytesAsync 'T' may require dynamic access otherwise can break functionality when trimming application code")]
-        [RequiresUnreferencedCode("ToJsonBytesAsync 'T' may require dynamic access otherwise can break functionality when trimming application code")]
-        public static async Task<ReadOnlyMemory<byte>> ToJsonBytesAsync<T>(T model, JsonSerializerOptions options, CancellationToken cancellationToken = default)
-        {
-            await using var stream = SharedUtils.GetStream();
-            await JsonSerializer.SerializeAsync(stream, model, options, cancellationToken);
-            stream.TryGetBuffer(out var buffer);
-            return buffer.AsMemory();
-        }
-
-        /// <summary>
-        /// Async model to JSON bytes
-        /// 异步模型到 JSON 字节
-        /// </summary>
-        /// <typeparam name="T">Generic model type</typeparam>
-        /// <param name="model">Model</param>
-        /// <param name="typeInfo">Json type info</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Result</returns>
-        public static async Task<ReadOnlyMemory<byte>> ToJsonBytesAsync<T>(T model, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken = default)
-        {
-            await using var stream = SharedUtils.GetStream();
-            await JsonSerializer.SerializeAsync(stream, model, typeInfo, cancellationToken);
-            stream.TryGetBuffer(out var buffer);
-            return buffer.AsMemory();
-        }
-
-        /// <summary>
         /// Async JSON bytes to model
         /// 异步 JSON 字节转化为模型
         /// </summary>

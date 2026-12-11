@@ -1,5 +1,4 @@
 ﻿using com.etsoo.MessageQueue.QueueProcessors;
-using com.etsoo.Utils.Serialization;
 using com.etsoo.Utils.String;
 using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics.CodeAnalysis;
@@ -86,35 +85,6 @@ namespace com.etsoo.MessageQueue
             }
 
             return default;
-        }
-
-        /// <summary>
-        /// Async model to JSON bytes
-        /// 异步模型到 JSON 字节
-        /// </summary>
-        /// <typeparam name="T">Generic model type</typeparam>
-        /// <param name="model">Model</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Result</returns>
-        [RequiresDynamicCode("ToJsonBytesAsync 'T' may require dynamic access otherwise can break functionality when trimming application code")]
-        [RequiresUnreferencedCode("ToJsonBytesAsync 'T' may require dynamic access otherwise can break functionality when trimming application code")]
-        public static async Task<ReadOnlyMemory<byte>> ToJsonBytesAsync<T>(this T model, CancellationToken cancellationToken = default) where T : IMessageQueueMessage
-        {
-            return await MessageQueueUtils.ToJsonBytesAsync(model, cancellationToken);
-        }
-
-        /// <summary>
-        /// Async model to JSON bytes
-        /// 异步模型到 JSON 字节
-        /// </summary>
-        /// <typeparam name="T">Generic model type</typeparam>
-        /// <param name="model">Model</param>
-        /// <param name="typeInfo">Json type info</param>
-        /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Result</returns>
-        public static async Task<ReadOnlyMemory<byte>> ToJsonBytesAsync<T>(this T model, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken = default) where T : IMessageQueueMessage
-        {
-            return await MessageQueueUtils.ToJsonBytesAsync(model, typeInfo, cancellationToken);
         }
 
         /// <summary>
