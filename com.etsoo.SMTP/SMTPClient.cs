@@ -1,4 +1,5 @@
-﻿using MailKit.Net.Smtp;
+﻿using MailKit;
+using MailKit.Net.Smtp;
 using MimeKit;
 
 namespace com.etsoo.SMTP
@@ -82,8 +83,16 @@ namespace com.etsoo.SMTP
                 await client.AuthenticateAsync(Options.UserName, Options.Password, token);
             }
 
+            // Request
+            var request = new SmtpSendRequest(message)
+            {
+                EnvelopeId = message.MessageId,
+                DeliveryStatusNotificationType = DeliveryStatusNotificationType.HeadersOnly,
+                DeliveryStatusNotifications = DeliveryStatusNotification.Failure
+            };
+
             // Send
-            //await client.SendAsync(message, token);
+            await client.SendAsync(request, token);
 
             // Disconnect
             await client.DisconnectAsync(true, token);
