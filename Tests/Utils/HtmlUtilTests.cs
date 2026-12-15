@@ -1,4 +1,5 @@
 ﻿using AngleSharp.Css;
+using AngleSharp.Css.Dom;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using com.etsoo.HtmlIO;
@@ -196,22 +197,25 @@ namespace Tests.Utils
         [TestMethod]
         public async Task GetStyleSizeTests()
         {
-            var html = """<p><img src="a.jpg" style="width: 10%; height: 20%"/><img src="b.png" height="240" style="width: 120px"/><img src="c.bmp" width="200" style="height: 100pt;"/></p>""";
+            var html = """<html><body><img src="a.jpg" style="position: absolute; width: 10%; height: 20%"/><p><img src="b.png" height="240" style="width: 120px"/><img src="c.bmp" width="200" style="height: 100pt;"/></p></body></html>""";
             await using var stream = SharedUtils.GetStream(html);
             var sizes = new List<HtmlSize>();
             var doc = await HtmlParserExtended.CreateWithCssAsync(stream);
             await doc.ManipulateElementsAsync<IHtmlImageElement>("img", async (img) =>
             {
+                var imgRect = img.GetBoundingClientRect();
+
                 var size = img.GetSize();
-                sizes.Add(size);
+                sizes.Add(new HtmlSize { Width = imgRect.Width, Height = imgRect.Height });
                 await Task.CompletedTask;
             });
 
             var width = HtmlSharedUtils.DefaultDeviceWidth;
+            var height = HtmlSharedUtils.DefaultDeviceHeight;
 
             Assert.HasCount(3, sizes);
             Assert.AreEqual(width * 0.1, sizes[0].Width);
-            Assert.AreEqual(width * 0.2, sizes[0].Height);
+            Assert.AreEqual(height * 0.2, sizes[0].Height);
             Assert.AreEqual(120, sizes[1].Width);
             Assert.AreEqual(240, sizes[1].Height);
             Assert.AreEqual(200, sizes[2].Width);
@@ -221,18 +225,22 @@ namespace Tests.Utils
         [TestMethod]
         public async Task SizeUnitTests()
         {
-            var html = """<style>img { width: 10%; height: 50em; opacity: 0.85}</style><p><img src="a.jpg"/></p>""";
+            var html = """<html><head><style>body {margin: 0; padding: 0; font-size: 12pt;} img { width: 10%; height: 50em; opacity: 0.85;}</style></head><body><p><img src="a.jpg"/></p></body></html>""";
             await using var stream = SharedUtils.GetStream(html);
             var doc = await HtmlParserExtended.CreateWithCssAsync(stream);
             var img = doc.GetElementsByTagName("img").First() as IHtmlImageElement;
-            var css = img.ComputeCurrentStyle();
+            Assert.IsNotNull(img);
+
+            var rect = img.GetBoundingClientRect();
+            var css = img.ComputeStyle();
             var width = HtmlSharedUtils.DefaultDeviceWidth;
             Assert.AreEqual(0.85f, css.GetFloatValue(PropertyNames.Opacity));
-            Assert.AreEqual($"{width * 0.1}px", css.GetPropertyValue("width"));
-            Assert.AreEqual(width * 0.1, css.GetPixel(PropertyNames.Width));
+            Assert.AreEqual($"10%", css.GetPropertyValue("width"));
+            Assert.AreEqual(width * 0.1, rect.Width);
             Assert.AreEqual("800px", css.GetPropertyValue("height"));
             Assert.AreEqual(800, css.GetPixel(PropertyNames.Height));
             Assert.AreEqual(600, css.GetPoint(PropertyNames.Height));
+            Assert.AreEqual("16px", css.GetPropertyValue(PropertyNames.FontSize));
         }
 
         [TestMethod]

@@ -50,6 +50,24 @@ namespace com.etsoo.HtmlUtils
         }
 
         /// <summary>
+        /// Create rendering configuration with CSS support
+        /// 创建支持 CSS 的渲染配置
+        /// </summary>
+        /// <param name="device">Device</param>
+        /// <returns>Result</returns>
+        public static IConfiguration CreateCssConfiguration(IRenderDevice? device = null)
+        {
+            device ??= HtmlSharedUtils.CreateRenderDevice();
+
+            var config = Configuration.Default
+                .WithRenderDevice(device)
+                .WithCss()
+                .WithRendering();
+
+            return config;
+        }
+
+        /// <summary>
         /// Create HTML document from stream with CSS support
         /// 从流创建带CSS支持的HTML文档
         /// </summary>
@@ -58,10 +76,10 @@ namespace com.etsoo.HtmlUtils
         /// <param name="device">Render device</param>
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>Result</returns>
-        public static async Task<IHtmlDocument> CreateWithCssAsync(Stream htmlStream, HtmlParserOptions options = new HtmlParserOptions(), IRenderDevice? device = null, CancellationToken cancellationToken = default)
+        public static async Task<IDocument> CreateWithCssAsync(Stream htmlStream, HtmlParserOptions options = new HtmlParserOptions(), IRenderDevice? device = null, CancellationToken cancellationToken = default)
         {
-            device ??= HtmlSharedUtils.CreateRenderDevice();
-            var config = Configuration.Default.WithRenderDevice(device).WithCss();
+            var config = CreateCssConfiguration(device);
+
             var parser = new HtmlParser(options, BrowsingContext.New(config));
             return await parser.ParseDocumentAsync(htmlStream, cancellationToken);
         }
@@ -88,10 +106,7 @@ namespace com.etsoo.HtmlUtils
                 defaultRequester.AddEventListener(EventNames.Requested, (obj, env) => onRequested((RequestEvent)env));
             }
 
-            device ??= HtmlSharedUtils.CreateRenderDevice();
-            var config = Configuration.Default
-                .WithRenderDevice(device)
-                .WithCss()
+            var config = CreateCssConfiguration(device)
                 .With(localRequester)
                 .With(defaultRequester)
                 .WithDefaultLoader(new LoaderOptions { IsResourceLoadingEnabled = true })
@@ -119,10 +134,7 @@ namespace com.etsoo.HtmlUtils
                 defaultRequester.AddEventListener(EventNames.Requested, (obj, env) => onRequested((RequestEvent)env));
             }
 
-            device ??= HtmlSharedUtils.CreateRenderDevice();
-            var config = Configuration.Default
-                .WithRenderDevice(device)
-                .WithCss()
+            var config = CreateCssConfiguration(device)
                 .With(defaultRequester)
                 .WithDefaultLoader(new LoaderOptions { IsResourceLoadingEnabled = true })
             ;
