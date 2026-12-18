@@ -4,23 +4,23 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-		<SignAssembly>true</SignAssembly>
-		<AssemblyOriginatorKeyFile>..\etsoo.snk</AssemblyOriginatorKeyFile>
-		<PackageProjectUrl>https://www.etsoo.com/SmartERP/</PackageProjectUrl>
-		<RepositoryType></RepositoryType>
-		<RepositoryUrl>https://github.com/ETSOO/com.etsoo.CoreFramework/tree/master/com.etsoo.HTTP</RepositoryUrl>
-		<Authors>ETSOO</Authors>
-		<Company>ETSOO / 亿速思维</Company>
-		<Copyright>Copyright © ETSOO 2004 - 2026</Copyright>
-		<PackageLicenseExpression>MIT</PackageLicenseExpression>
-		<Description>ETSOO HTTP Utilities
+	<SignAssembly>true</SignAssembly>
+	<AssemblyOriginatorKeyFile>..\etsoo.snk</AssemblyOriginatorKeyFile>
+	<PackageProjectUrl>https://www.etsoo.com/SmartERP/</PackageProjectUrl>
+	<RepositoryType></RepositoryType>
+	<RepositoryUrl>https://github.com/ETSOO/com.etsoo.CoreFramework/tree/master/com.etsoo.HTTP</RepositoryUrl>
+	<Authors>ETSOO</Authors>
+	<Company>ETSOO / 亿速思维</Company>
+	<Copyright>Copyright © ETSOO 2004 - 2026</Copyright>
+	<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	<Description>ETSOO HTTP Utilities
 亿速思维 HTTP 工具</Description>
-		<GeneratePackageOnBuild>False</GeneratePackageOnBuild>
-		<Version>1.1.0</Version>
-		<AssemblyVersion>1.0.1.0</AssemblyVersion>
-		<FileVersion>1.0.1.0</FileVersion>
-		<PackageIcon>logo.png</PackageIcon>
-		<PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+	<GeneratePackageOnBuild>False</GeneratePackageOnBuild>
+	<Version>1.1.1</Version>
+	<AssemblyVersion>1.0.1.0</AssemblyVersion>
+	<FileVersion>1.0.1.0</FileVersion>
+	<PackageIcon>logo.png</PackageIcon>
+	<PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 

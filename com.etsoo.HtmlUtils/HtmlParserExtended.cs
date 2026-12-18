@@ -62,7 +62,7 @@ namespace com.etsoo.HtmlUtils
             var config = Configuration.Default
                 .WithRenderDevice(device)
                 .WithCss()
-                .WithRendering();
+            ;
 
             return config;
         }

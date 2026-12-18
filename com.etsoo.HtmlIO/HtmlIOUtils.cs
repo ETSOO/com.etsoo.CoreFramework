@@ -82,8 +82,8 @@ namespace com.etsoo.HtmlIO
                 try
                 {
                     // Size
-                    var size = img.GetSize();
-                    var sharpSize = new SixLabors.ImageSharp.Size((int)size.Width, (int)size.Height);
+                    var (width, height) = img.GetSize();
+                    var sharpSize = new SixLabors.ImageSharp.Size((int)width, (int)height);
 
                     await using var stream = SharedUtils.GetStream();
                     var extension = await ImageSharpUtils.CreateFromBase64StringAsync(source, sharpSize, stream, cancellationToken);

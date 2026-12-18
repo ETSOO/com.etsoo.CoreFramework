@@ -16,7 +16,7 @@
 	<Description>ETSOO Html Utilities
 亿速思维 Html 工具</Description>
 	<GeneratePackageOnBuild>False</GeneratePackageOnBuild>
-	<Version>1.0.92</Version>
+	<Version>1.0.93</Version>
 	<AssemblyVersion>1.0.1.0</AssemblyVersion>
 	<FileVersion>1.0.1.0</FileVersion>
 	<PackageIcon>logo.png</PackageIcon>
@@ -34,7 +34,6 @@
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.11.1" />
     <PackageReference Include="AngleSharp.Css" Version="1.6.0" />
-	<PackageReference Include="AngleSharp.Renderer" Version="0.13.0" />
   </ItemGroup>
 
 </Project>

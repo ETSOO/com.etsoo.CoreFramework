@@ -62,5 +62,27 @@
         {
             return (GetQuarterPeriod(year, 1), GetQuarterPeriod(year, 12));
         }
+
+        /// <summary>
+        /// Convert to float with a specific precision
+        /// </summary>
+        /// <param name="value"></param>
+        /// <param name="digits">Precision</param>
+        /// <returns>Result</returns>
+        public static float RoundF(double value, int digits = 2)
+        {
+            return (float)value.Round(digits);
+        }
+
+        /// <summary>
+        /// Convert to double with a specific precision
+        /// </summary>
+        /// <param name="value"></param>
+        /// <param name="digits">Precision</param>
+        /// <returns>Result</returns>
+        public static double Round(this double value, int digits = 2)
+        {
+            return Math.Round(value, digits);
+        }
     }
 }

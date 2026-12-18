@@ -1,8 +1,13 @@
 ﻿using AngleSharp.Css;
 using AngleSharp.Css.Dom;
+using AngleSharp.Css.Parser;
 using AngleSharp.Css.Values;
 using AngleSharp.Dom;
+using AngleSharp.Dom.Geometry;
 using AngleSharp.Html.Dom;
+using AngleSharp.Text;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace com.etsoo.HtmlUtils
@@ -49,6 +54,317 @@ namespace com.etsoo.HtmlUtils
                 ViewPortWidth = width,
                 FontSize = fontSize
             };
+        }
+
+        private static readonly ConditionalWeakTable<IElement, HtmlBoundingRect> RectCache = [];
+
+        /// <summary>
+        /// Multiply two 2D CSS TransformMatrices (A * B)
+        /// </summary>
+        private static TransformMatrix Multiply(TransformMatrix a, TransformMatrix b)
+        {
+            var m1 = ToMatrix3x2(a);
+            var m2 = ToMatrix3x2(b);
+
+            // CSS transform: A B => column-vector A * B => row-vector m2 * m1
+            var r = m2 * m1;
+
+            // AngleSharp TransformMatrix 15-param constructor:
+            // (m11, m12, m13, m21, m22, m23, m31, m32, m33, tx, ty, tz, px, py, pz)
+            return new TransformMatrix(
+                r.M11, r.M21, 0.0,
+                r.M12, r.M22, 0.0,
+                0.0, 0.0, 1.0,
+                r.M31, r.M32, 0.0,
+                0.0, 0.0, 0.0
+            );
+        }
+
+        /// <summary>
+        /// Convert AngleSharp TransformMatrix to System.Numerics.Matrix3x2
+        /// </summary>
+        private static Matrix3x2 ToMatrix3x2(TransformMatrix m)
+        {
+            return new Matrix3x2(
+                (float)m.M11, (float)m.M21,
+                (float)m.M12, (float)m.M22,
+                (float)m.Tx, (float)m.Ty
+            );
+        }
+
+        private static DomRect GetTransformedBounds(DomRect source, TransformMatrix matrix, Vector2? transformOrigin = null)
+        {
+            var x = source.X;
+            var y = source.Y;
+            var width = source.Width;
+            var height = source.Height;
+
+            // Default is '50% 50%' relative to the element
+            var origin = transformOrigin ?? new Vector2((float)(width / 2), (float)(height / 2));
+
+            // Convert local transform-origin to viewport coordinates
+            var ox = x + origin.X;
+            var oy = y + origin.Y;
+
+            var points = new[]
+            {
+                Transform(x, y, matrix, ox, oy),
+                Transform(x + width, y, matrix, ox, oy),
+                Transform(x, y + height, matrix, ox, oy),
+                Transform(x + width, y + height, matrix, ox, oy)
+            };
+
+            var minX = points.Min(p => p.X);
+            var minY = points.Min(p => p.Y);
+            var maxX = points.Max(p => p.X);
+            var maxY = points.Max(p => p.Y);
+
+            return new DomRect(
+                minX,
+                minY,
+                maxX - minX,
+                maxY - minY
+            );
+        }
+
+        private static (double X, double Y) Transform(
+            double x,
+            double y,
+            TransformMatrix m,
+            double ox,
+            double oy)
+        {
+            x -= ox;
+            y -= oy;
+
+            var tx = m.M11 * x + m.M12 * y + m.Tx;
+            var ty = m.M21 * x + m.M22 * y + m.Ty;
+
+            return (tx + ox, ty + oy);
+        }
+
+        private static (double position, double size) CalculateDimension(
+            string cssSize,
+            double? cssSizeValue,
+            double? start,
+            double? end,
+            double parentSize,
+            double? calculatedSize)
+        {
+            double position, size;
+
+            if (string.IsNullOrEmpty(cssSize) || cssSize == CssKeywords.Auto)
+            {
+                if (start.HasValue && end.HasValue)
+                {
+                    position = start.Value;
+                    size = parentSize - start.Value - end.Value;
+                }
+                else
+                {
+                    size = calculatedSize.GetValueOrDefault(parentSize);
+                    position = start ?? (end.HasValue ? parentSize - end.Value - size : 0);
+                }
+            }
+            else
+            {
+                size = cssSizeValue.GetValueOrDefault();
+                position = start ?? (end.HasValue ? parentSize - end.Value - size : 0);
+            }
+
+            return (position, size);
+        }
+
+        /// <summary>
+        /// Is static position
+        /// 是否为静态位置
+        /// </summary>
+        /// <param name="position">CSS position value</param>
+        /// <returns>Result</returns>
+        public static bool IsStaticPosition(string? position)
+        {
+            return string.IsNullOrEmpty(position) || position == CssKeywords.Static;
+        }
+
+        /// <summary>
+        /// Returns the element's rectangle in viewport coordinates
+        /// 返回该元素在视口坐标系下的矩形
+        /// </summary>
+        /// <param name="element">Current element</param>
+        /// <param name="calculatedWidth">Calculated width</param>
+        /// <param name="calculatedHeight">Calculated height</param>
+        /// <returns>Result</returns>
+        public static HtmlBoundingRect GetBoundingRect(this IElement element, double? calculatedWidth = null, double? calculatedHeight = null)
+        {
+            if (RectCache.TryGetValue(element, out var cachedRect))
+            {
+                return cachedRect;
+            }
+
+            var style = element.ComputeCurrentStyle();
+
+            var position = style.GetPosition();
+
+            var renderDevice = element.Owner?.Context.GetService<IRenderDevice>() ?? CreateRenderDevice();
+
+            var fontSize = style.GetPixel(PropertyNames.FontSize) ?? renderDevice.FontSize;
+            double pWidth, pHeight;
+
+            if (position == CssKeywords.Fixed)
+            {
+                pWidth = renderDevice.RenderWidth;
+                pHeight = renderDevice.RenderHeight;
+            }
+            else
+            {
+                var parent = element.ParentElement;
+
+                var isStatic = IsStaticPosition(position);
+
+                if (!isStatic && parent != null)
+                {
+                    // Find the nearest non-static positioned ancestor
+                    do
+                    {
+                        var parentStyle = parent.GetStyle();
+                        var parentPosition = parentStyle.GetPosition();
+                        if (!IsStaticPosition(parentPosition))
+                        {
+                            break;
+                        }
+                        else
+                        {
+                            parent = parent.ParentElement;
+                        }
+                    } while (parent != null);
+                }
+
+                if (parent == null)
+                {
+                    // DocumentElement
+                    pWidth = renderDevice.RenderWidth;
+                    pHeight = renderDevice.RenderHeight;
+                }
+                else
+                {
+                    var parentRect = parent.GetBoundingRect();
+                    pWidth = parentRect.Width;
+                    pHeight = parentRect.Height;
+                }
+            }
+
+            var pDimentions = new HtmlRenderDimensions(pWidth, pHeight, fontSize);
+
+            var cssLeft = style.GetPixel(PropertyNames.Left, pDimentions);
+            var cssTop = style.GetPixel(PropertyNames.Top, pDimentions, RenderMode.Vertical);
+            var cssRight = style.GetPixel(PropertyNames.Right, pDimentions);
+            var cssBottom = style.GetPixel(PropertyNames.Bottom, pDimentions, RenderMode.Vertical);
+
+            var cssWidth = style.GetPixel(PropertyNames.Width, pDimentions);
+            var cssHeight = style.GetPixel(PropertyNames.Height, pDimentions, RenderMode.Vertical);
+
+            var (x, width) = CalculateDimension(
+                style.GetWidth(), cssWidth, cssLeft, cssRight, pWidth, calculatedWidth);
+
+            var (y, height) = CalculateDimension(
+                style.GetHeight(), cssHeight, cssTop, cssBottom, pHeight, calculatedHeight);
+
+            var paddingLeft = style.GetPixel(PropertyNames.PaddingLeft, pDimentions) ?? 0;
+            var paddingTop = style.GetPixel(PropertyNames.PaddingTop, pDimentions, RenderMode.Vertical) ?? 0;
+            var paddingRight = style.GetPixel(PropertyNames.PaddingRight, pDimentions) ?? 0;
+            var paddingBottom = style.GetPixel(PropertyNames.PaddingBottom, pDimentions, RenderMode.Vertical) ?? 0;
+
+            var borderLeft = style.GetPixel(PropertyNames.BorderLeftWidth, pDimentions) ?? 0;
+            var borderTop = style.GetPixel(PropertyNames.BorderTopWidth, pDimentions, RenderMode.Vertical) ?? 0;
+            var borderRight = style.GetPixel(PropertyNames.BorderRightWidth, pDimentions) ?? 0;
+            var borderBottom = style.GetPixel(PropertyNames.BorderBottomWidth, pDimentions, RenderMode.Vertical) ?? 0;
+
+            var marginLeft = style.GetPixel(PropertyNames.MarginLeft, pDimentions) ?? 0;
+            var marginTop = style.GetPixel(PropertyNames.MarginTop, pDimentions, RenderMode.Vertical) ?? 0;
+            var marginRight = style.GetPixel(PropertyNames.MarginRight, pDimentions) ?? 0;
+            var marginBottom = style.GetPixel(PropertyNames.MarginBottom, pDimentions, RenderMode.Vertical) ?? 0;
+
+            var boxSizing = style.GetBoxSizing();
+
+            var actualWidth = width;
+            var actualHeight = height;
+            if (boxSizing == CssKeywords.BorderBox)
+            {
+                actualWidth += paddingLeft + paddingRight + borderLeft + borderRight;
+                actualHeight += paddingTop + paddingBottom + borderTop + borderBottom;
+            }
+
+            var transform = style.GetTransform();
+
+            DomRect? transformed = null;
+
+            if (!string.IsNullOrEmpty(transform))
+            {
+                var source = new StringSource(transform);
+
+                var dimensions = new HtmlRenderDimensions(actualWidth, actualHeight, fontSize);
+
+                var transformOrigin = new Vector2((float)(actualWidth / 2), (float)(actualHeight / 2));
+
+                var originValue = style.GetProperty(PropertyNames.TransformOrigin)?.RawValue;
+                if (originValue is CssPoint2D origin)
+                {
+                    var ox = (float)origin.X.GetPixel(dimensions, RenderMode.Horizontal).GetValueOrDefault();
+                    var oy = (float)origin.Y.GetPixel(dimensions, RenderMode.Vertical).GetValueOrDefault();
+                    transformOrigin = new Vector2(ox, oy);
+                }
+
+                TransformMatrix? matrix = null;
+
+                while (!source.IsDone)
+                {
+                    source.SkipSpaces();
+                    var transformValue = source.ParseTransform();
+
+                    if (transformValue == null)
+                        break;
+
+                    var value = transformValue.ComputeMatrix(dimensions);
+
+                    matrix = matrix == null ? value : Multiply(matrix, value);
+                }
+
+                if (matrix != null)
+                {
+                    transformed = GetTransformedBounds(new DomRect(x, y, actualWidth, actualHeight), matrix, transformOrigin);
+                }
+            }
+
+            var rect = new HtmlBoundingRect
+            {
+                X = x,
+                Y = y,
+                Width = width,
+                Height = height,
+                ActualWidth = actualWidth,
+                ActualHeight = actualHeight,
+
+                PaddingLeft = paddingLeft,
+                PaddingTop = paddingTop,
+                PaddingRight = paddingRight,
+                PaddingBottom = paddingBottom,
+
+                BorderLeft = borderLeft,
+                BorderTop = borderTop,
+                BorderRight = borderRight,
+                BorderBottom = borderBottom,
+
+                MarginLeft = marginLeft,
+                MarginTop = marginTop,
+                MarginRight = marginRight,
+                MarginBottom = marginBottom,
+
+                TransformedRect = transformed
+            };
+
+            RectCache.AddOrUpdate(element, rect);
+
+            return rect;
         }
 
         /// <summary>
@@ -116,14 +432,29 @@ namespace com.etsoo.HtmlUtils
         /// </summary>
         /// <param name="css">Css declaration</param>
         /// <param name="name">Property name</param>
+        /// <param name="renderDimensions">Render dimensions</param>
+        /// <param name="mode">Render mode</param>
         /// <returns>Result</returns>
-        public static double? GetPixel(this ICssStyleDeclaration css, string name)
+        public static double? GetPixel(this ICssStyleDeclaration css, string name, IRenderDimensions? renderDimensions = null, RenderMode mode = RenderMode.Horizontal)
         {
             var value = css.GetProperty(name)?.RawValue;
+            return value?.GetPixel(renderDimensions, mode);
+        }
 
-            if (value is CssLengthValue l && l.Type == CssLengthValue.Unit.Px)
+        /// <summary>
+        /// Get pixel value
+        /// For computed current style, the value is in px
+        /// 获取像素值
+        /// </summary>
+        /// <param name="value">Css value</param>
+        /// <param name="renderDimensions">Render dimensions</param>
+        /// <param name="mode">Render mode</param>
+        /// <returns>Result</returns>
+        public static double? GetPixel(this ICssValue value, IRenderDimensions? renderDimensions = null, RenderMode mode = RenderMode.Horizontal)
+        {
+            if (value is CssLengthValue l && (l.IsAbsolute || renderDimensions != null))
             {
-                return l.Value;
+                return l.ToPixel(renderDimensions, mode);
             }
             else
             {
@@ -132,89 +463,50 @@ namespace com.etsoo.HtmlUtils
         }
 
         /// <summary>
-        /// Get pixel float value
-        /// 获取像素浮点值
-        /// </summary>
-        /// <param name="css">Css declaration</param>
-        /// <param name="name">Property name</param>
-        /// <param name="mode">Render mode</param>
-        /// <returns>Result</returns>
-        public static float? GetPixelF(this ICssStyleDeclaration css, string name)
-        {
-            var pixel = css.GetPixel(name);
-            if (pixel == null) return null;
-            return (float)pixel.Value;
-        }
-
-        /// <summary>
         /// Get point value
         /// 获取点值
         /// </summary>
         /// <param name="css">Css declaration</param>
         /// <param name="name">Property name</param>
+        /// <param name="renderDimensions">Render dimensions</param>
         /// <param name="mode">Render mode</param>
         /// <returns>Result</returns>
-        public static double? GetPoint(this ICssStyleDeclaration css, string name)
+        public static double? GetPoint(this ICssStyleDeclaration css, string name, IRenderDimensions? renderDimensions = null, RenderMode mode = RenderMode.Horizontal)
         {
-            var pixel = css.GetPixel(name);
-            if (pixel == null) return null;
-            return pixel.Value * 0.75;
-        }
+            var value = css.GetProperty(name)?.RawValue;
 
-        /// <summary>
-        /// Get point float value
-        /// 获取点浮点值
-        /// </summary>
-        /// <param name="css">Css declaration</param>
-        /// <param name="name">Property name</param>
-        /// <param name="mode">Render mode</param>
-        /// <returns>Result</returns>
-        public static float? GetPointF(this ICssStyleDeclaration css, string name)
-        {
-            var point = css.GetPoint(name);
-            if (point == null) return null;
-            return (float)point.Value;
+            if (value is CssLengthValue l && (l.IsAbsolute || renderDimensions != null))
+            {
+                return l.To(CssLengthValue.Unit.Pt, renderDimensions, mode);
+            }
+            else
+            {
+                return null;
+            }
         }
 
         /// <summary>
         /// Get image size
-        /// 获取图片大小
+        /// 获取图片尺寸
         /// </summary>
-        /// <param name="img">Image element</param>
+        /// <param name="image">Image</param>
         /// <returns>Result</returns>
-        public static HtmlSize GetSize(this IHtmlImageElement img)
+        public static (double Width, double Height) GetSize(this IHtmlImageElement image)
         {
-            // Size, with property "width" and "height"
-            double width = img.DisplayWidth;
-            double height = img.DisplayHeight;
+            // When image loaded successfully
+            double width = image.DisplayWidth;
+            double height = image.DisplayHeight;
 
-            // Style settings are in priority
-            var size = GetStyleSize(img);
-            if (size.Width > 0) width = size.Width;
-            if (size.Height > 0) height = size.Height;
-
-            if (width == 0)
+            if (width == 0 || height == 0)
             {
-                width = 800;
+                // CSS size
+                var renderDevice = image.Owner?.Context.GetService<IRenderDevice>();
+                var style = image.ComputeCurrentStyle();
+                width = style.GetPixel(PropertyNames.Width, renderDevice, RenderMode.Horizontal) ?? 0;
+                height = style.GetPixel(PropertyNames.Height, renderDevice, RenderMode.Horizontal) ?? 0;
             }
 
-            return new HtmlSize { Width = width, Height = height };
-        }
-
-        /// <summary>
-        /// Get element's style size
-        /// 获取元素的样式大小
-        /// </summary>
-        /// <param name="element">Element</param>
-        /// <returns>Result</returns>
-        public static HtmlSize GetStyleSize(this IElement element)
-        {
-            var css = element.ComputeCurrentStyle();
-
-            var width = css.GetPixel(PropertyNames.Width);
-            var height = css.GetPixel(PropertyNames.Height);
-
-            return new HtmlSize { Width = width.GetValueOrDefault(), Height = height.GetValueOrDefault() };
+            return (width, height);
         }
 
         /// <summary>

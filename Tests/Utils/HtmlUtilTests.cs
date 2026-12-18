@@ -199,14 +199,14 @@ namespace Tests.Utils
         {
             var html = """<html><body><img src="a.jpg" style="position: absolute; width: 10%; height: 20%"/><p><img src="b.png" height="240" style="width: 120px"/><img src="c.bmp" width="200" style="height: 100pt;"/></p></body></html>""";
             await using var stream = SharedUtils.GetStream(html);
-            var sizes = new List<HtmlSize>();
+            var sizes = new List<HtmlBoundingRect>();
             var doc = await HtmlParserExtended.CreateWithCssAsync(stream);
+
             await doc.ManipulateElementsAsync<IHtmlImageElement>("img", async (img) =>
             {
-                var imgRect = img.GetBoundingClientRect();
+                var imgRect = img.GetBoundingRect();
+                sizes.Add(imgRect);
 
-                var size = img.GetSize();
-                sizes.Add(new HtmlSize { Width = imgRect.Width, Height = imgRect.Height });
                 await Task.CompletedTask;
             });
 
@@ -223,6 +223,31 @@ namespace Tests.Utils
         }
 
         [TestMethod]
+        public async Task TransformTests()
+        {
+            var html = """<html><head><style>.watermark{position: fixed; right: 8%; top: 70%; transform: translateY(-70%) rotate(-45deg);}</style></head><body><div class="watermark">ETSOO &#174; (亿速思维 &#174;) 2026</div></body></html>""";
+            await using var stream = SharedUtils.GetStream(html);
+            var doc = await HtmlParserExtended.CreateWithCssAsync(stream);
+
+            var div = doc.GetElementsByTagName("div")[0] as IHtmlDivElement;
+            Assert.IsNotNull(div);
+
+            var rect = div.GetBoundingRect(80, 20);
+            var rect1 = rect.TransformedRect;
+            Assert.IsNotNull(rect1);
+
+            Assert.AreEqual(1686.4, rect.X.Round());
+            Assert.AreEqual(756, rect.Y.Round());
+            Assert.AreEqual(80, rect.Width);
+            Assert.AreEqual(20, rect.Height);
+
+            Assert.AreEqual(1691.04, rect1.X.Round());
+            Assert.AreEqual(716.64, rect1.Y.Round());
+            Assert.AreEqual(70.71, rect1.Width.Round());
+            Assert.AreEqual(70.71, rect1.Height.Round());
+        }
+
+        [TestMethod]
         public async Task SizeUnitTests()
         {
             var html = """<html><head><style>body {margin: 0; padding: 0; font-size: 12pt;} img { width: 10%; height: 50em; opacity: 0.85;}</style></head><body><p><img src="a.jpg"/></p></body></html>""";
@@ -231,7 +256,7 @@ namespace Tests.Utils
             var img = doc.GetElementsByTagName("img").First() as IHtmlImageElement;
             Assert.IsNotNull(img);
 
-            var rect = img.GetBoundingClientRect();
+            var rect = img.GetBoundingRect();
             var css = img.ComputeStyle();
             var width = HtmlSharedUtils.DefaultDeviceWidth;
             Assert.AreEqual(0.85f, css.GetFloatValue(PropertyNames.Opacity));
