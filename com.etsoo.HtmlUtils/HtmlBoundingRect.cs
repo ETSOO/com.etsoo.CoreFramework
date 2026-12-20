@@ -1,4 +1,5 @@
-﻿using AngleSharp.Dom.Geometry;
+﻿using AngleSharp.Css.Values;
+using AngleSharp.Dom.Geometry;
 
 namespace com.etsoo.HtmlUtils
 {
@@ -10,18 +11,11 @@ namespace com.etsoo.HtmlUtils
     {
         public double ActualWidth { get; set; }
         public double ActualHeight { get; set; }
-        public double PaddingLeft { get; set; }
-        public double PaddingTop { get; set; }
-        public double PaddingRight { get; set; }
-        public double PaddingBottom { get; set; }
-        public double BorderLeft { get; set; }
-        public double BorderTop { get; set; }
-        public double BorderRight { get; set; }
-        public double BorderBottom { get; set; }
-        public double MarginLeft { get; set; }
-        public double MarginTop { get; set; }
-        public double MarginRight { get; set; }
-        public double MarginBottom { get; set; }
+        public HtmlSpace Padding { get; set; }
+        public HtmlSpace Margin { get; set; }
+        public required HtmlBorder Border { get; set; }
+
+        public ICssTransformFunctionValue[]? Transforms { get; set; }
         public DomRect? TransformedRect { get; set; }
     }
 }

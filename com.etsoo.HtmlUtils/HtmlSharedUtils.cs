@@ -187,6 +187,17 @@ namespace com.etsoo.HtmlUtils
         }
 
         /// <summary>
+        /// Get renderer device
+        /// 获取渲染设备
+        /// </summary>
+        /// <param name="element">Element</param>
+        /// <returns>Result</returns>
+        public static IRenderDevice? GetRenderDevice(this IElement element)
+        {
+            return element.Owner?.Context.GetService<IRenderDevice>();
+        }
+
+        /// <summary>
         /// Returns the element's rectangle in viewport coordinates
         /// 返回该元素在视口坐标系下的矩形
         /// </summary>
@@ -205,7 +216,7 @@ namespace com.etsoo.HtmlUtils
 
             var position = style.GetPosition();
 
-            var renderDevice = element.Owner?.Context.GetService<IRenderDevice>() ?? CreateRenderDevice();
+            var renderDevice = element.GetRenderDevice() ?? CreateRenderDevice();
 
             var fontSize = style.GetPixel(PropertyNames.FontSize) ?? renderDevice.FontSize;
             double pWidth, pHeight;
@@ -255,34 +266,21 @@ namespace com.etsoo.HtmlUtils
 
             var pDimentions = new HtmlRenderDimensions(pWidth, pHeight, fontSize);
 
-            var cssLeft = style.GetPixel(PropertyNames.Left, pDimentions);
-            var cssTop = style.GetPixel(PropertyNames.Top, pDimentions, RenderMode.Vertical);
-            var cssRight = style.GetPixel(PropertyNames.Right, pDimentions);
-            var cssBottom = style.GetPixel(PropertyNames.Bottom, pDimentions, RenderMode.Vertical);
+            var space = HtmlSpace.ParsePosition(style, pDimentions);
 
             var cssWidth = style.GetPixel(PropertyNames.Width, pDimentions);
             var cssHeight = style.GetPixel(PropertyNames.Height, pDimentions, RenderMode.Vertical);
 
             var (x, width) = CalculateDimension(
-                style.GetWidth(), cssWidth, cssLeft, cssRight, pWidth, calculatedWidth);
+                style.GetWidth(), cssWidth, space.Left, space.Right, pWidth, calculatedWidth);
 
             var (y, height) = CalculateDimension(
-                style.GetHeight(), cssHeight, cssTop, cssBottom, pHeight, calculatedHeight);
+                style.GetHeight(), cssHeight, space.Top, space.Bottom, pHeight, calculatedHeight);
 
-            var paddingLeft = style.GetPixel(PropertyNames.PaddingLeft, pDimentions) ?? 0;
-            var paddingTop = style.GetPixel(PropertyNames.PaddingTop, pDimentions, RenderMode.Vertical) ?? 0;
-            var paddingRight = style.GetPixel(PropertyNames.PaddingRight, pDimentions) ?? 0;
-            var paddingBottom = style.GetPixel(PropertyNames.PaddingBottom, pDimentions, RenderMode.Vertical) ?? 0;
+            var padding = HtmlSpace.ParsePadding(style, pDimentions);
+            var margin = HtmlSpace.ParseMargin(style, pDimentions);
 
-            var borderLeft = style.GetPixel(PropertyNames.BorderLeftWidth, pDimentions) ?? 0;
-            var borderTop = style.GetPixel(PropertyNames.BorderTopWidth, pDimentions, RenderMode.Vertical) ?? 0;
-            var borderRight = style.GetPixel(PropertyNames.BorderRightWidth, pDimentions) ?? 0;
-            var borderBottom = style.GetPixel(PropertyNames.BorderBottomWidth, pDimentions, RenderMode.Vertical) ?? 0;
-
-            var marginLeft = style.GetPixel(PropertyNames.MarginLeft, pDimentions) ?? 0;
-            var marginTop = style.GetPixel(PropertyNames.MarginTop, pDimentions, RenderMode.Vertical) ?? 0;
-            var marginRight = style.GetPixel(PropertyNames.MarginRight, pDimentions) ?? 0;
-            var marginBottom = style.GetPixel(PropertyNames.MarginBottom, pDimentions, RenderMode.Vertical) ?? 0;
+            var border = HtmlBorder.Parse(style, pDimentions);
 
             var boxSizing = style.GetBoxSizing();
 
@@ -290,12 +288,13 @@ namespace com.etsoo.HtmlUtils
             var actualHeight = height;
             if (boxSizing == CssKeywords.BorderBox)
             {
-                actualWidth += paddingLeft + paddingRight + borderLeft + borderRight;
-                actualHeight += paddingTop + paddingBottom + borderTop + borderBottom;
+                actualWidth += padding.Left.GetValueOrDefault() + padding.Right.GetValueOrDefault() + border.Left.Width + border.Right.Width;
+                actualHeight += padding.Top.GetValueOrDefault() + padding.Bottom.GetValueOrDefault() + border.Top.Width + border.Bottom.Width;
             }
 
             var transform = style.GetTransform();
 
+            var transforms = new List<ICssTransformFunctionValue>();
             DomRect? transformed = null;
 
             if (!string.IsNullOrEmpty(transform))
@@ -324,6 +323,8 @@ namespace com.etsoo.HtmlUtils
                     if (transformValue == null)
                         break;
 
+                    transforms.Add(transformValue);
+
                     var value = transformValue.ComputeMatrix(dimensions);
 
                     matrix = matrix == null ? value : Multiply(matrix, value);
@@ -344,21 +345,12 @@ namespace com.etsoo.HtmlUtils
                 ActualWidth = actualWidth,
                 ActualHeight = actualHeight,
 
-                PaddingLeft = paddingLeft,
-                PaddingTop = paddingTop,
-                PaddingRight = paddingRight,
-                PaddingBottom = paddingBottom,
+                Padding = padding,
+                Margin = margin,
 
-                BorderLeft = borderLeft,
-                BorderTop = borderTop,
-                BorderRight = borderRight,
-                BorderBottom = borderBottom,
+                Border = border,
 
-                MarginLeft = marginLeft,
-                MarginTop = marginTop,
-                MarginRight = marginRight,
-                MarginBottom = marginBottom,
-
+                Transforms = [.. transforms],
                 TransformedRect = transformed
             };
 
@@ -486,6 +478,22 @@ namespace com.etsoo.HtmlUtils
         }
 
         /// <summary>
+        /// Get float point value
+        /// 获取浮点值
+        /// </summary>
+        /// <param name="css">Css declaration</param>
+        /// <param name="name">Property name</param>
+        /// <param name="renderDimensions">Render dimensions</param>
+        /// <param name="mode">Render mode</param>
+        /// <returns>Result</returns>
+        public static float? GetPointF(this ICssStyleDeclaration css, string name, IRenderDimensions? renderDimensions = null, RenderMode mode = RenderMode.Horizontal)
+        {
+            var value = css.GetPoint(name, renderDimensions, mode);
+
+            return value.HasValue ? (float)value.Value : null;
+        }
+
+        /// <summary>
         /// Get image size
         /// 获取图片尺寸
         /// </summary>
@@ -500,7 +508,7 @@ namespace com.etsoo.HtmlUtils
             if (width == 0 || height == 0)
             {
                 // CSS size
-                var renderDevice = image.Owner?.Context.GetService<IRenderDevice>();
+                var renderDevice = image.GetRenderDevice();
                 var style = image.ComputeCurrentStyle();
                 width = style.GetPixel(PropertyNames.Width, renderDevice, RenderMode.Horizontal) ?? 0;
                 height = style.GetPixel(PropertyNames.Height, renderDevice, RenderMode.Horizontal) ?? 0;

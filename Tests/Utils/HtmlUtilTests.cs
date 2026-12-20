@@ -235,6 +235,7 @@ namespace Tests.Utils
             var rect = div.GetBoundingRect(80, 20);
             var rect1 = rect.TransformedRect;
             Assert.IsNotNull(rect1);
+            Assert.AreEqual(2, rect.Transforms?.Length);
 
             Assert.AreEqual(1686.4, rect.X.Round());
             Assert.AreEqual(756, rect.Y.Round());
@@ -245,6 +246,22 @@ namespace Tests.Utils
             Assert.AreEqual(716.64, rect1.Y.Round());
             Assert.AreEqual(70.71, rect1.Width.Round());
             Assert.AreEqual(70.71, rect1.Height.Round());
+        }
+
+        [TestMethod]
+        public async Task BorderTests()
+        {
+            var html = """<html><head><style>.watermark{border-left-width: 2px; border: 1px solid #ff0000; border-top: 2px;}</style></head><body><div class="watermark">ETSOO &#174; (亿速思维 &#174;) 2026</div></body></html>""";
+            await using var stream = SharedUtils.GetStream(html);
+            var doc = await HtmlParserExtended.CreateWithCssAsync(stream);
+
+            var div = doc.GetElementsByTagName("div")[0] as IHtmlDivElement;
+            Assert.IsNotNull(div);
+
+            var border = HtmlBorder.Parse(div.ComputeCurrentStyle(), new HtmlRenderDimensions(HtmlSharedUtils.DefaultDeviceWidth, HtmlSharedUtils.DefaultDeviceHeight, HtmlSharedUtils.DefaultFontSize));
+
+            Assert.AreEqual(1, border.Left.Width);
+            Assert.AreEqual(2, border.Top.Width);
         }
 
         [TestMethod]
