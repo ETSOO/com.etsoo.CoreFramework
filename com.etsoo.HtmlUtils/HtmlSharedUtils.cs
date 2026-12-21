@@ -202,17 +202,18 @@ namespace com.etsoo.HtmlUtils
         /// 返回该元素在视口坐标系下的矩形
         /// </summary>
         /// <param name="element">Current element</param>
+        /// <param name="style">Calculated style</param>
         /// <param name="calculatedWidth">Calculated width</param>
         /// <param name="calculatedHeight">Calculated height</param>
         /// <returns>Result</returns>
-        public static HtmlBoundingRect GetBoundingRect(this IElement element, double? calculatedWidth = null, double? calculatedHeight = null)
+        public static HtmlBoundingRect GetBoundingRect(this IElement element, ICssStyleDeclaration? style = null, double? calculatedWidth = null, double? calculatedHeight = null)
         {
             if (RectCache.TryGetValue(element, out var cachedRect))
             {
                 return cachedRect;
             }
 
-            var style = element.ComputeCurrentStyle();
+            style ??= element.ComputeCurrentStyle();
 
             var position = style.GetPosition();
 

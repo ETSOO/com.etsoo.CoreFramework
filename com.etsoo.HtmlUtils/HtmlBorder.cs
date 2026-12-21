@@ -29,9 +29,23 @@ namespace com.etsoo.HtmlUtils
     public readonly record struct HtmlBorderSide(
         double Width,
         HtmlBorderStyle Style,
-        string? Color = null)
+        HtmlColor? Color = null)
     {
         public static HtmlBorderSide None => new(0, HtmlBorderStyle.None);
+
+        public bool HasBorder => Style != HtmlBorderStyle.None && Width > 0;
+
+        public bool Equals(HtmlBorderSide other)
+        {
+            return Width.Equals(other.Width)
+                && Style == other.Style
+                && Color.Equals(other.Color);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(Width, Style, Color);
+        }
     }
 
     /// <summary>
@@ -67,7 +81,7 @@ namespace com.etsoo.HtmlUtils
 
             if (borderWidth.HasValue || borderStyle.HasValue || !string.IsNullOrEmpty(borderColor))
             {
-                return new HtmlBorderSide(borderWidth.GetValueOrDefault(1), borderStyle.GetValueOrDefault(), borderColor);
+                return new HtmlBorderSide(borderWidth.GetValueOrDefault(1), borderStyle.GetValueOrDefault(), HtmlColor.Parse(borderColor));
             }
 
             return null;
@@ -86,22 +100,71 @@ namespace com.etsoo.HtmlUtils
             var borderRight = ParseSide(style, dimensions, (PropertyNames.BorderRightWidth, PropertyNames.BorderRightStyle, PropertyNames.BorderRightColor));
             var borderBottom = ParseSide(style, dimensions, (PropertyNames.BorderBottomWidth, PropertyNames.BorderBottomStyle, PropertyNames.BorderBottomColor), RenderMode.Vertical);
 
+            var radius = HtmlBorderRadius.Parse(style, dimensions);
+
             return new HtmlBorder
             {
                 Left = borderLeft ?? HtmlBorderSide.None,
                 Top = borderTop ?? HtmlBorderSide.None,
                 Right = borderRight ?? HtmlBorderSide.None,
-                Bottom = borderBottom ?? HtmlBorderSide.None
+                Bottom = borderBottom ?? HtmlBorderSide.None,
+
+                Radius = radius
             };
         }
 
-        public HtmlBorderSide Left { get; init; }
+        public HtmlBorderSide Left { get; set; }
 
-        public HtmlBorderSide Top { get; init; }
+        public HtmlBorderSide Top { get; set; }
 
-        public HtmlBorderSide Right { get; init; }
+        public HtmlBorderSide Right { get; set; }
 
-        public HtmlBorderSide Bottom { get; init; }
+        public HtmlBorderSide Bottom { get; set; }
+
+        public HtmlBorderRadius? Radius { get; set; }
+
+        public bool HasBorder => Left.HasBorder || Top.HasBorder || Right.HasBorder || Bottom.HasBorder;
+
+        public bool SameStyle => Left.Equals(Top) && Top.Equals(Right) && Right.Equals(Bottom);
+
+        /// <summary>
+        /// Same width
+        /// </summary>
+        public double? Width
+        {
+            get
+            {
+                return Left.Width.Equals(Top.Width)
+                    && Top.Width.Equals(Right.Width)
+                    && Right.Width.Equals(Bottom.Width) ? Left.Width : null;
+            }
+        }
+
+        /// <summary>
+        /// Same style
+        /// </summary>
+        public HtmlBorderStyle? Style
+        {
+            get
+            {
+                return Left.Style.Equals(Top.Style)
+                    && Top.Style.Equals(Right.Style)
+                    && Right.Style.Equals(Bottom.Style) ? Left.Style : null;
+            }
+        }
+
+        /// <summary>
+        /// Same color
+        /// </summary>
+        public HtmlColor? Color
+        {
+            get
+            {
+                return Left.Color.Equals(Top.Color)
+                    && Top.Color.Equals(Right.Color)
+                    && Right.Color.Equals(Bottom.Color) ? Left.Color : null;
+            }
+        }
 
         public HtmlBorder()
         {
@@ -109,7 +172,12 @@ namespace com.etsoo.HtmlUtils
         }
 
         public HtmlBorder(double width, HtmlBorderStyle? style = null, string? color = null)
-            : this (new HtmlBorderSide(width, style ?? HtmlBorderStyle.Solid, color ?? "#000"))
+            : this (width, style, HtmlColor.Parse(color))
+        {
+        }
+
+        public HtmlBorder(double width, HtmlBorderStyle? style = null, HtmlColor? color = null)
+            : this(new HtmlBorderSide(width, style ?? HtmlBorderStyle.Solid, color))
         {
         }
 

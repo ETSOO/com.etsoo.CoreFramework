@@ -61,6 +61,7 @@ namespace Tests.Utils
             var downloads = doc.GetDownloads();
             var link = doc.Head?.GetElementsByTagName("link").First() as IHtmlLinkElement;
             var h1 = doc.GetElementsByTagName("h1").First() as IHtmlHeadingElement;
+            Assert.IsNotNull(h1);
             var h1Style = h1.ComputeCurrentStyle();
             Assert.AreEqual(1, doc.StyleSheets.Length);
             Assert.AreEqual(1, downloads.Count());
@@ -232,7 +233,7 @@ namespace Tests.Utils
             var div = doc.GetElementsByTagName("div")[0] as IHtmlDivElement;
             Assert.IsNotNull(div);
 
-            var rect = div.GetBoundingRect(80, 20);
+            var rect = div.GetBoundingRect(null, 80, 20);
             var rect1 = rect.TransformedRect;
             Assert.IsNotNull(rect1);
             Assert.AreEqual(2, rect.Transforms?.Length);
@@ -251,17 +252,22 @@ namespace Tests.Utils
         [TestMethod]
         public async Task BorderTests()
         {
-            var html = """<html><head><style>.watermark{border-left-width: 2px; border: 1px solid #ff0000; border-top: 2px;}</style></head><body><div class="watermark">ETSOO &#174; (亿速思维 &#174;) 2026</div></body></html>""";
+            var html = """<html><head><style>.watermark{border-left-width: 2px; border: 1px solid #ff0000; border-top: 2px; border-radius: 4px}</style></head><body><div class="watermark">ETSOO &#174; (亿速思维 &#174;) 2026</div></body></html>""";
             await using var stream = SharedUtils.GetStream(html);
             var doc = await HtmlParserExtended.CreateWithCssAsync(stream);
 
             var div = doc.GetElementsByTagName("div")[0] as IHtmlDivElement;
             Assert.IsNotNull(div);
 
-            var border = HtmlBorder.Parse(div.ComputeCurrentStyle(), new HtmlRenderDimensions(HtmlSharedUtils.DefaultDeviceWidth, HtmlSharedUtils.DefaultDeviceHeight, HtmlSharedUtils.DefaultFontSize));
+            var style = div.ComputeCurrentStyle();
+            var border = HtmlBorder.Parse(style, new HtmlRenderDimensions(HtmlSharedUtils.DefaultDeviceWidth, HtmlSharedUtils.DefaultDeviceHeight, HtmlSharedUtils.DefaultFontSize));
 
             Assert.AreEqual(1, border.Left.Width);
             Assert.AreEqual(2, border.Top.Width);
+            Assert.IsTrue(border.HasBorder);
+            Assert.IsFalse(border.SameStyle);
+            Assert.AreEqual(4, border.Radius?.TopLeft.X);
+            Assert.AreEqual(4, border.Radius?.SameSize);
         }
 
         [TestMethod]
@@ -283,6 +289,16 @@ namespace Tests.Utils
             Assert.AreEqual(800, css.GetPixel(PropertyNames.Height));
             Assert.AreEqual(600, css.GetPoint(PropertyNames.Height));
             Assert.AreEqual("16px", css.GetPropertyValue(PropertyNames.FontSize));
+        }
+
+        [TestMethod]
+        public void HtmlColor_ToString_FormatsCssColors()
+        {
+            Assert.AreEqual("#000", HtmlColor.Black.ToString());
+            Assert.AreEqual("#123456", new HtmlColor(0x12, 0x34, 0x56).ToString());
+            Assert.AreEqual("rgb(255, 0, 0)", HtmlColor.Red.ToRgbString());
+            Assert.AreEqual("rgba(255, 0, 0, 0.5)", new HtmlColor(255, 0, 0, 0.5f).ToRgbaString());
+            Assert.AreEqual("#FF000080", new HtmlColor(255, 0, 0, 0.5f).ToString());
         }
 
         [TestMethod]
