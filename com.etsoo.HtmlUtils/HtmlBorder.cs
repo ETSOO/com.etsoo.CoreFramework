@@ -29,9 +29,14 @@ namespace com.etsoo.HtmlUtils
     public readonly record struct HtmlBorderSide(
         double Width,
         HtmlBorderStyle Style,
-        HtmlColor? Color = null)
+        HtmlColor Color)
     {
         public static HtmlBorderSide None => new(0, HtmlBorderStyle.None);
+
+        public HtmlBorderSide(double width, HtmlBorderStyle? style = null, HtmlColor? color = null)
+            : this(width, style ?? HtmlBorderStyle.Solid, color ?? HtmlColor.Black)
+        {
+        }
 
         public bool HasBorder => Style != HtmlBorderStyle.None && Width > 0;
 
