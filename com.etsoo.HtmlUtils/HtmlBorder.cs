@@ -181,6 +181,11 @@ namespace com.etsoo.HtmlUtils
         {
         }
 
+        public HtmlBorder(double width, HtmlColor color)
+            : this(new HtmlBorderSide(width, HtmlBorderStyle.Solid, color))
+        {
+        }
+
         public HtmlBorder(HtmlBorderSide same)
         {
             Left = same;
