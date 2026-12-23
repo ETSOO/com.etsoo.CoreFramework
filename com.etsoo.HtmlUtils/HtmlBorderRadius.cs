@@ -14,8 +14,8 @@ namespace com.etsoo.HtmlUtils
             var raw = style.GetProperty(name)?.RawValue;
             if (raw is CssRadiusValue<ICssValue> pt)
             {
-                var rx = pt.Width.GetPixel(dimensions, RenderMode.Horizontal);
-                var ry = pt.Height.GetPixel(dimensions, RenderMode.Vertical);
+                var rx = pt.Width.GetPixelF(dimensions, RenderMode.Horizontal);
+                var ry = pt.Height.GetPixelF(dimensions, RenderMode.Vertical);
 
                 if (rx.HasValue || ry.HasValue)
                 {
@@ -44,12 +44,14 @@ namespace com.etsoo.HtmlUtils
             }
         }
 
-        public HtmlBorderRadius(double width)
+        public HtmlBorderRadius(float width)
             : this(new HtmlVector2(width), new HtmlVector2(width), new HtmlVector2(width), new HtmlVector2(width))
         {
         }
 
-        // Same size
-        public double? SameSize => TopLeft.Equals(TopRight) && TopRight.Equals(BottomLeft) && BottomLeft.Equals(BottomRight) ? TopLeft.X : null;
+        /// <summary>
+        /// Same size value
+        /// </summary>
+        public float? Size => TopLeft.Equals(TopRight) && TopRight.Equals(BottomLeft) && BottomLeft.Equals(BottomRight) ? TopLeft.X : null;
     }
 }

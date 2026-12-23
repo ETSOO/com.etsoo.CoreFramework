@@ -10,22 +10,22 @@ namespace com.etsoo.HtmlUtils
     /// <param name="Top">Top</param>
     /// <param name="Right">Right</param>
     /// <param name="Bottom">Bottom</param>
-    public readonly record struct HtmlSpace(double? Left, double? Top, double? Right, double? Bottom)
+    public record struct HtmlSpace(float? Left, float? Top, float? Right, float? Bottom)
     {
         static private HtmlSpace Parse(ICssStyleDeclaration style, IRenderDimensions dimensions, (string main, string left, string top, string right, string bottom) names)
         {
             var (main, left, top, right, bottom) = names;
-            var cssMain = string.IsNullOrEmpty(main) ? null : style.GetPixel(main, dimensions);
+            var cssMain = string.IsNullOrEmpty(main) ? null : style.GetPixelF(main, dimensions);
             if (cssMain.HasValue)
             {
                 return new HtmlSpace(cssMain);
             }
             else
             {
-                var cssLeft = style.GetPixel(left, dimensions);
-                var cssTop = style.GetPixel(top, dimensions, RenderMode.Vertical);
-                var cssRight = style.GetPixel(right, dimensions);
-                var cssBottom = style.GetPixel(bottom, dimensions, RenderMode.Vertical);
+                var cssLeft = style.GetPixelF(left, dimensions);
+                var cssTop = style.GetPixelF(top, dimensions, RenderMode.Vertical);
+                var cssRight = style.GetPixelF(right, dimensions);
+                var cssBottom = style.GetPixelF(bottom, dimensions, RenderMode.Vertical);
 
                 return new HtmlSpace(cssLeft, cssTop, cssRight, cssBottom);
             }
@@ -64,12 +64,12 @@ namespace com.etsoo.HtmlUtils
             return Parse(style, dimensions, (PropertyNames.Padding, PropertyNames.PaddingLeft, PropertyNames.PaddingTop, PropertyNames.PaddingRight, PropertyNames.PaddingBottom));
         }
 
-        public HtmlSpace(double? value = null)
+        public HtmlSpace(float? value = null)
             : this(value, value, value, value)
         {
         }
 
-        public HtmlSpace(double horizontal, double vertical)
+        public HtmlSpace(float horizontal, float vertical)
             : this(horizontal, vertical, horizontal, vertical)
         {
         }

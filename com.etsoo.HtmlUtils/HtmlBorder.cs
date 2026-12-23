@@ -26,28 +26,28 @@ namespace com.etsoo.HtmlUtils
     /// <param name="Width">Width</param>
     /// <param name="Style">Style</param>
     /// <param name="Color">Color</param>
-    public readonly record struct HtmlBorderSide(
-        double Width,
+    public record struct HtmlBorderSide(
+        float Width,
         HtmlBorderStyle Style,
         HtmlColor Color)
     {
         public static HtmlBorderSide None => new(0, HtmlBorderStyle.None);
 
-        public HtmlBorderSide(double width, HtmlBorderStyle? style = null, HtmlColor? color = null)
+        public HtmlBorderSide(float width, HtmlBorderStyle? style = null, HtmlColor? color = null)
             : this(width, style ?? HtmlBorderStyle.Solid, color ?? HtmlColor.Black)
         {
         }
 
-        public bool HasBorder => Style != HtmlBorderStyle.None && Width > 0;
+        public readonly bool HasBorder => Style != HtmlBorderStyle.None && Width > 0;
 
-        public bool Equals(HtmlBorderSide other)
+        public readonly bool Equals(HtmlBorderSide other)
         {
             return Width.Equals(other.Width)
                 && Style == other.Style
                 && Color.Equals(other.Color);
         }
 
-        public override int GetHashCode()
+        public override readonly int GetHashCode()
         {
             return HashCode.Combine(Width, Style, Color);
         }
@@ -80,13 +80,13 @@ namespace com.etsoo.HtmlUtils
         {
             var (widthName, styleName, colorName) = names;
 
-            var borderWidth = style.GetPixel(widthName, dimensions, mode);
+            var borderWidth = style.GetPixelF(widthName, dimensions, mode);
             var borderStyle = ParseBorderStyle(style.GetPropertyValue(styleName));
-            var borderColor = style.GetPropertyValue(colorName);
+            var borderColor = style.GetColor(colorName);
 
-            if (borderWidth.HasValue || borderStyle.HasValue || !string.IsNullOrEmpty(borderColor))
+            if (borderWidth.HasValue || borderStyle.HasValue || borderColor.HasValue)
             {
-                return new HtmlBorderSide(borderWidth.GetValueOrDefault(1), borderStyle.GetValueOrDefault(), HtmlColor.Parse(borderColor));
+                return new HtmlBorderSide(borderWidth.GetValueOrDefault(1), borderStyle.GetValueOrDefault(), borderColor);
             }
 
             return null;
@@ -135,13 +135,28 @@ namespace com.etsoo.HtmlUtils
         /// <summary>
         /// Same width
         /// </summary>
-        public double? Width
+        public float? Width
         {
             get
             {
                 return Left.Width.Equals(Top.Width)
                     && Top.Width.Equals(Right.Width)
                     && Right.Width.Equals(Bottom.Width) ? Left.Width : null;
+            }
+            set
+            {
+                if (value.HasValue && value.Value >= 0)
+                {
+                    var w = value.Value;
+                    Left = Left with { Width = w };
+                    Top = Top with { Width = w };
+                    Right = Right with { Width = w };
+                    Bottom = Bottom with { Width = w };
+                }
+                else
+                {
+                    throw new ArgumentOutOfRangeException(nameof(Width));
+                }
             }
         }
 
@@ -156,6 +171,21 @@ namespace com.etsoo.HtmlUtils
                     && Top.Style.Equals(Right.Style)
                     && Right.Style.Equals(Bottom.Style) ? Left.Style : null;
             }
+            set
+            {
+                if (value.HasValue)
+                {
+                    var s = value.Value;
+                    Left = Left with { Style = s };
+                    Top = Top with { Style = s };
+                    Right = Right with { Style = s };
+                    Bottom = Bottom with { Style = s };
+                }
+                else
+                {
+                    throw new ArgumentOutOfRangeException(nameof(Style));
+                }
+            }
         }
 
         /// <summary>
@@ -169,6 +199,21 @@ namespace com.etsoo.HtmlUtils
                     && Top.Color.Equals(Right.Color)
                     && Right.Color.Equals(Bottom.Color) ? Left.Color : null;
             }
+            set
+            {
+                if (value.HasValue)
+                {
+                    var c = value.Value;
+                    Left = Left with { Color = c };
+                    Top = Top with { Color = c };
+                    Right = Right with { Color = c };
+                    Bottom = Bottom with { Color = c };
+                }
+                else
+                {
+                    throw new ArgumentOutOfRangeException(nameof(Color));
+                }
+            }
         }
 
         public HtmlBorder()
@@ -176,17 +221,17 @@ namespace com.etsoo.HtmlUtils
 
         }
 
-        public HtmlBorder(double width, HtmlBorderStyle? style = null, string? color = null)
+        public HtmlBorder(float width, HtmlBorderStyle? style = null, string? color = null)
             : this (width, style, HtmlColor.Parse(color))
         {
         }
 
-        public HtmlBorder(double width, HtmlBorderStyle? style = null, HtmlColor? color = null)
+        public HtmlBorder(float width, HtmlBorderStyle? style = null, HtmlColor? color = null)
             : this(new HtmlBorderSide(width, style ?? HtmlBorderStyle.Solid, color))
         {
         }
 
-        public HtmlBorder(double width, HtmlColor color)
+        public HtmlBorder(float width, HtmlColor color)
             : this(new HtmlBorderSide(width, HtmlBorderStyle.Solid, color))
         {
         }

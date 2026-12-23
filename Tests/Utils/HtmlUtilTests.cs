@@ -267,7 +267,7 @@ namespace Tests.Utils
             Assert.IsTrue(border.HasBorder);
             Assert.IsFalse(border.SameStyle);
             Assert.AreEqual(4, border.Radius?.TopLeft.X);
-            Assert.AreEqual(4, border.Radius?.SameSize);
+            Assert.AreEqual(4, border.Radius?.Size);
         }
 
         [TestMethod]

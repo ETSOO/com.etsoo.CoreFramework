@@ -34,7 +34,7 @@ namespace com.etsoo.HtmlUtils
         /// Default font size
         /// 默认字体大小
         /// </summary>
-        public const double DefaultFontSize = 16;
+        public const float DefaultFontSize = 16;
 
         /// <summary>
         /// Create render device
@@ -361,6 +361,18 @@ namespace com.etsoo.HtmlUtils
         }
 
         /// <summary>
+        /// Get color
+        /// 获取颜色
+        /// </summary>
+        /// <param name="css">Css declaration</param>
+        /// <param name="name">Color property name</param>
+        /// <returns>Result</returns>
+        public static HtmlColor? GetColor(this ICssStyleDeclaration css, string name)
+        {
+            return HtmlColor.Parse(css.GetPropertyValue(name));
+        }
+
+        /// <summary>
         /// Get double value
         /// 获取双精度值
         /// </summary>
@@ -434,6 +446,12 @@ namespace com.etsoo.HtmlUtils
             return value?.GetPixel(renderDimensions, mode);
         }
 
+        public static float? GetPixelF(this ICssStyleDeclaration css, string name, IRenderDimensions? renderDimensions = null, RenderMode mode = RenderMode.Horizontal)
+        {
+            var value = css.GetProperty(name)?.RawValue;
+            return value?.GetPixelF(renderDimensions, mode);
+        }
+
         /// <summary>
         /// Get pixel value
         /// For computed current style, the value is in px
@@ -448,6 +466,18 @@ namespace com.etsoo.HtmlUtils
             if (value is CssLengthValue l && (l.IsAbsolute || renderDimensions != null))
             {
                 return l.ToPixel(renderDimensions, mode);
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        public static float? GetPixelF(this ICssValue value, IRenderDimensions? renderDimensions = null, RenderMode mode = RenderMode.Horizontal)
+        {
+            if (value is CssLengthValue l && (l.IsAbsolute || renderDimensions != null))
+            {
+                return (float)l.ToPixel(renderDimensions, mode);
             }
             else
             {
@@ -500,19 +530,19 @@ namespace com.etsoo.HtmlUtils
         /// </summary>
         /// <param name="image">Image</param>
         /// <returns>Result</returns>
-        public static (double Width, double Height) GetSize(this IHtmlImageElement image)
+        public static (float Width, float Height) GetSize(this IHtmlImageElement image)
         {
             // When image loaded successfully
-            double width = image.DisplayWidth;
-            double height = image.DisplayHeight;
+            float width = image.DisplayWidth;
+            float height = image.DisplayHeight;
 
             if (width == 0 || height == 0)
             {
                 // CSS size
                 var renderDevice = image.GetRenderDevice();
                 var style = image.ComputeCurrentStyle();
-                width = style.GetPixel(PropertyNames.Width, renderDevice, RenderMode.Horizontal) ?? 0;
-                height = style.GetPixel(PropertyNames.Height, renderDevice, RenderMode.Horizontal) ?? 0;
+                width = style.GetPixelF(PropertyNames.Width, renderDevice, RenderMode.Horizontal) ?? 0;
+                height = style.GetPixelF(PropertyNames.Height, renderDevice, RenderMode.Horizontal) ?? 0;
             }
 
             return (width, height);
