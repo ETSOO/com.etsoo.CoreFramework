@@ -69,7 +69,7 @@
         /// <param name="value"></param>
         /// <param name="digits">Precision</param>
         /// <returns>Result</returns>
-        public static float RoundF(double value, int digits = 2)
+        public static float ToSingle(this double value, int digits = 2)
         {
             return (float)value.Round(digits);
         }

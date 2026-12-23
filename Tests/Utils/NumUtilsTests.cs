@@ -181,5 +181,31 @@ namespace Tests.Utils
             Assert.AreEqual(20242, period2024);
             Assert.AreNotEqual(period2023, period2024);
         }
+
+        [TestMethod]
+        public void ToSingle_WithDefaultPrecision_RoundsToTwoDigits()
+        {
+            // Arrange
+            double value = 123.456;
+
+            // Act
+            var result = value.ToSingle();
+
+            // Assert
+            Assert.AreEqual(123.46f, result);
+        }
+
+        [TestMethod]
+        public void ToSingle_WithCustomPrecision_RoundsToRequestedDigits()
+        {
+            // Arrange
+            double value = 123.4567;
+
+            // Act
+            var result = value.ToSingle(3);
+
+            // Assert
+            Assert.AreEqual(123.457f, result);
+        }
     }
 }
