@@ -98,18 +98,15 @@ namespace com.etsoo.HtmlUtils
         public static async Task<IHtmlDocument> CreateWithCssAndDownloadAsync(Stream htmlStream, string root = "", Func<RequestEvent, Task>? onRequested = null, HtmlParserOptions options = new HtmlParserOptions(), IRenderDevice? device = null, CancellationToken cancellationToken = default)
         {
             var localRequester = new HtmlParserRequester(root);
-            var defaultRequester = new DefaultHttpRequester();
 
             if (onRequested != null)
             {
                 localRequester.AddEventListener(EventNames.Requested, (obj, env) => onRequested((RequestEvent)env));
-                defaultRequester.AddEventListener(EventNames.Requested, (obj, env) => onRequested((RequestEvent)env));
             }
 
             var config = CreateCssConfiguration(device)
-                .With(localRequester)
-                .With(defaultRequester)
                 .WithDefaultLoader(new LoaderOptions { IsResourceLoadingEnabled = true })
+                .WithOnly(localRequester)
             ;
             var parser = new HtmlParser(options, BrowsingContext.New(config));
 

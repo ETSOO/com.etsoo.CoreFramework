@@ -202,11 +202,12 @@ namespace com.etsoo.HtmlUtils
         /// 返回该元素在视口坐标系下的矩形
         /// </summary>
         /// <param name="element">Current element</param>
+        /// <param name="isPx">Is pixel or not, make sure render device size is the same unit</param>
         /// <param name="style">Calculated style</param>
         /// <param name="calculatedWidth">Calculated width</param>
         /// <param name="calculatedHeight">Calculated height</param>
         /// <returns>Result</returns>
-        public static HtmlBoundingRect GetBoundingRect(this IElement element, ICssStyleDeclaration? style = null, double? calculatedWidth = null, double? calculatedHeight = null)
+        public static HtmlBoundingRect GetBoundingRect(this IElement element, bool isPx, ICssStyleDeclaration? style = null, double? calculatedWidth = null, double? calculatedHeight = null)
         {
             if (RectCache.TryGetValue(element, out var cachedRect))
             {
@@ -259,7 +260,7 @@ namespace com.etsoo.HtmlUtils
                 }
                 else
                 {
-                    var parentRect = parent.GetBoundingRect();
+                    var parentRect = parent.GetBoundingRect(isPx);
                     pWidth = parentRect.Width;
                     pHeight = parentRect.Height;
                 }
@@ -267,10 +268,10 @@ namespace com.etsoo.HtmlUtils
 
             var pDimentions = new HtmlRenderDimensions(pWidth, pHeight, fontSize);
 
-            var space = HtmlSpace.ParsePosition(style, pDimentions);
+            var space = HtmlSpace.ParsePosition(style, pDimentions, isPx);
 
-            var cssWidth = style.GetPixel(PropertyNames.Width, pDimentions);
-            var cssHeight = style.GetPixel(PropertyNames.Height, pDimentions, RenderMode.Vertical);
+            var cssWidth = isPx ? style.GetPixel(PropertyNames.Width, pDimentions) : style.GetPoint(PropertyNames.Width, pDimentions);
+            var cssHeight = isPx ? style.GetPixel(PropertyNames.Height, pDimentions, RenderMode.Vertical) : style.GetPoint(PropertyNames.Height, pDimentions, RenderMode.Vertical);
 
             var (x, width) = CalculateDimension(
                 style.GetWidth(), cssWidth, space.Left, space.Right, pWidth, calculatedWidth);
@@ -278,16 +279,16 @@ namespace com.etsoo.HtmlUtils
             var (y, height) = CalculateDimension(
                 style.GetHeight(), cssHeight, space.Top, space.Bottom, pHeight, calculatedHeight);
 
-            var padding = HtmlSpace.ParsePadding(style, pDimentions);
-            var margin = HtmlSpace.ParseMargin(style, pDimentions);
+            var padding = HtmlSpace.ParsePadding(style, pDimentions, isPx);
+            var margin = HtmlSpace.ParseMargin(style, pDimentions, isPx);
 
-            var border = HtmlBorder.Parse(style, pDimentions);
+            var border = HtmlBorder.Parse(style, pDimentions, isPx);
 
             var boxSizing = style.GetBoxSizing();
 
             var actualWidth = width;
             var actualHeight = height;
-            if (boxSizing == CssKeywords.BorderBox)
+            if (boxSizing != CssKeywords.BorderBox)
             {
                 actualWidth += padding.Left.GetValueOrDefault() + padding.Right.GetValueOrDefault() + border.Left.Width + border.Right.Width;
                 actualHeight += padding.Top.GetValueOrDefault() + padding.Bottom.GetValueOrDefault() + border.Top.Width + border.Bottom.Width;
@@ -309,8 +310,8 @@ namespace com.etsoo.HtmlUtils
                 var originValue = style.GetProperty(PropertyNames.TransformOrigin)?.RawValue;
                 if (originValue is CssPoint2D origin)
                 {
-                    var ox = (float)origin.X.GetPixel(dimensions, RenderMode.Horizontal).GetValueOrDefault();
-                    var oy = (float)origin.Y.GetPixel(dimensions, RenderMode.Vertical).GetValueOrDefault();
+                    var ox = origin.X.GetSizeF(isPx, dimensions, RenderMode.Horizontal).GetValueOrDefault();
+                    var oy = origin.Y.GetSizeF(isPx, dimensions, RenderMode.Vertical).GetValueOrDefault();
                     transformOrigin = new Vector2(ox, oy);
                 }
 
@@ -450,6 +451,35 @@ namespace com.etsoo.HtmlUtils
         {
             var value = css.GetProperty(name)?.RawValue;
             return value?.GetPixelF(renderDimensions, mode);
+        }
+
+        /// <summary>
+        /// Get pixel or point value
+        /// For computed current style
+        /// 获取像素值或者点值
+        /// </summary>
+        /// <param name="css">Css declaration</param>
+        /// <param name="name">Property name</param>
+        /// <param name="isPx">Is pixel or not</param>
+        /// <param name="renderDimensions">Render dimensions</param>
+        /// <param name="mode">Render mode</param>
+        /// <returns>Result</returns>
+        public static float? GetSizeF(this ICssStyleDeclaration css, string name, bool isPx, IRenderDimensions? renderDimensions = null, RenderMode mode = RenderMode.Horizontal)
+        {
+            var value = css.GetProperty(name)?.RawValue;
+            return value?.GetSizeF(isPx, renderDimensions, mode);
+        }
+
+        public static float? GetSizeF(this ICssValue value, bool isPx, IRenderDimensions? renderDimensions = null, RenderMode mode = RenderMode.Horizontal)
+        {
+            if (value is CssLengthValue l && (l.IsAbsolute || renderDimensions != null))
+            {
+                return (float)(isPx ? l.ToPixel(renderDimensions, mode) : l.To(CssLengthValue.Unit.Pt, renderDimensions, mode));
+            }
+            else
+            {
+                return null;
+            }
         }
 
         /// <summary>

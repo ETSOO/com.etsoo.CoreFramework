@@ -12,20 +12,20 @@ namespace com.etsoo.HtmlUtils
     /// <param name="Bottom">Bottom</param>
     public record struct HtmlSpace(float? Left, float? Top, float? Right, float? Bottom)
     {
-        static private HtmlSpace Parse(ICssStyleDeclaration style, IRenderDimensions dimensions, (string main, string left, string top, string right, string bottom) names)
+        static private HtmlSpace Parse(ICssStyleDeclaration style, IRenderDimensions dimensions, (string main, string left, string top, string right, string bottom) names, bool isPx)
         {
             var (main, left, top, right, bottom) = names;
-            var cssMain = string.IsNullOrEmpty(main) ? null : style.GetPixelF(main, dimensions);
+            var cssMain = string.IsNullOrEmpty(main) ? null : style.GetSizeF(main, isPx, dimensions);
             if (cssMain.HasValue)
             {
                 return new HtmlSpace(cssMain);
             }
             else
             {
-                var cssLeft = style.GetPixelF(left, dimensions);
-                var cssTop = style.GetPixelF(top, dimensions, RenderMode.Vertical);
-                var cssRight = style.GetPixelF(right, dimensions);
-                var cssBottom = style.GetPixelF(bottom, dimensions, RenderMode.Vertical);
+                var cssLeft = style.GetSizeF(left, isPx, dimensions);
+                var cssTop = style.GetSizeF(top, isPx, dimensions, RenderMode.Vertical);
+                var cssRight = style.GetSizeF(right, isPx, dimensions);
+                var cssBottom = style.GetSizeF(bottom, isPx, dimensions, RenderMode.Vertical);
 
                 return new HtmlSpace(cssLeft, cssTop, cssRight, cssBottom);
             }
@@ -36,10 +36,11 @@ namespace com.etsoo.HtmlUtils
         /// </summary>
         /// <param name="style">Style from ComputeCurrentStyle</param>
         /// <param name="dimensions">Dimensions</param>
+        /// <param name="isPx">Unit is pixel</param>
         /// <returns>Result</returns>
-        public static HtmlSpace ParsePosition(ICssStyleDeclaration style, IRenderDimensions dimensions)
+        public static HtmlSpace ParsePosition(ICssStyleDeclaration style, IRenderDimensions dimensions, bool isPx = true)
         {
-            return Parse(style, dimensions, (string.Empty, PropertyNames.Left, PropertyNames.Top, PropertyNames.Right, PropertyNames.Bottom));
+            return Parse(style, dimensions, (string.Empty, PropertyNames.Left, PropertyNames.Top, PropertyNames.Right, PropertyNames.Bottom), isPx);
         }
 
         /// <summary>
@@ -47,10 +48,11 @@ namespace com.etsoo.HtmlUtils
         /// </summary>
         /// <param name="style">Style from ComputeCurrentStyle</param>
         /// <param name="dimensions">Dimensions</param>
+        /// <param name="isPx">Unit is pixel</param>
         /// <returns>Result</returns>
-        public static HtmlSpace ParseMargin(ICssStyleDeclaration style, IRenderDimensions dimensions)
+        public static HtmlSpace ParseMargin(ICssStyleDeclaration style, IRenderDimensions dimensions, bool isPx = true)
         {
-            return Parse(style, dimensions, (PropertyNames.Margin, PropertyNames.MarginLeft, PropertyNames.MarginTop, PropertyNames.MarginRight, PropertyNames.MarginBottom));
+            return Parse(style, dimensions, (PropertyNames.Margin, PropertyNames.MarginLeft, PropertyNames.MarginTop, PropertyNames.MarginRight, PropertyNames.MarginBottom), isPx);
         }
 
         /// <summary>
@@ -58,10 +60,11 @@ namespace com.etsoo.HtmlUtils
         /// </summary>
         /// <param name="style">Style from ComputeCurrentStyle</param>
         /// <param name="dimensions">Dimensions</param>
+        /// <param name="isPx">Unit is pixel</param>
         /// <returns>Result</returns>
-        public static HtmlSpace ParsePadding(ICssStyleDeclaration style, IRenderDimensions dimensions)
+        public static HtmlSpace ParsePadding(ICssStyleDeclaration style, IRenderDimensions dimensions, bool isPx = true)
         {
-            return Parse(style, dimensions, (PropertyNames.Padding, PropertyNames.PaddingLeft, PropertyNames.PaddingTop, PropertyNames.PaddingRight, PropertyNames.PaddingBottom));
+            return Parse(style, dimensions, (PropertyNames.Padding, PropertyNames.PaddingLeft, PropertyNames.PaddingTop, PropertyNames.PaddingRight, PropertyNames.PaddingBottom), isPx);
         }
 
         public HtmlSpace(float? value = null)

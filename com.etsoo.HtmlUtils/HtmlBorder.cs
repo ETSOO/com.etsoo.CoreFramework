@@ -76,11 +76,11 @@ namespace com.etsoo.HtmlUtils
             };
         }
 
-        private static HtmlBorderSide? ParseSide(ICssStyleDeclaration style, IRenderDimensions dimensions, (string widthName, string styleName, string colorName) names, RenderMode mode = RenderMode.Horizontal)
+        private static HtmlBorderSide? ParseSide(ICssStyleDeclaration style, IRenderDimensions dimensions, bool isPx, (string widthName, string styleName, string colorName) names, RenderMode mode = RenderMode.Horizontal)
         {
             var (widthName, styleName, colorName) = names;
 
-            var borderWidth = style.GetPixelF(widthName, dimensions, mode);
+            var borderWidth = style.GetSizeF(widthName, isPx, dimensions, mode);
             var borderStyle = ParseBorderStyle(style.GetPropertyValue(styleName));
             var borderColor = style.GetColor(colorName);
 
@@ -97,15 +97,16 @@ namespace com.etsoo.HtmlUtils
         /// </summary>
         /// <param name="style">Style from  from ComputeCurrentStyle</param>
         /// <param name="dimensions">Dimensions</param>
+        /// <param name="isPx">Unit is pixel</param>
         /// <returns>Result</returns>
-        public static HtmlBorder Parse(ICssStyleDeclaration style, IRenderDimensions dimensions)
+        public static HtmlBorder Parse(ICssStyleDeclaration style, IRenderDimensions dimensions, bool isPx = true)
         {
-            var borderLeft = ParseSide(style, dimensions, (PropertyNames.BorderLeftWidth, PropertyNames.BorderLeftStyle, PropertyNames.BorderLeftColor));
-            var borderTop = ParseSide(style, dimensions, (PropertyNames.BorderTopWidth, PropertyNames.BorderTopStyle, PropertyNames.BorderTopColor), RenderMode.Vertical);
-            var borderRight = ParseSide(style, dimensions, (PropertyNames.BorderRightWidth, PropertyNames.BorderRightStyle, PropertyNames.BorderRightColor));
-            var borderBottom = ParseSide(style, dimensions, (PropertyNames.BorderBottomWidth, PropertyNames.BorderBottomStyle, PropertyNames.BorderBottomColor), RenderMode.Vertical);
+            var borderLeft = ParseSide(style, dimensions, isPx, (PropertyNames.BorderLeftWidth, PropertyNames.BorderLeftStyle, PropertyNames.BorderLeftColor));
+            var borderTop = ParseSide(style, dimensions, isPx, (PropertyNames.BorderTopWidth, PropertyNames.BorderTopStyle, PropertyNames.BorderTopColor), RenderMode.Vertical);
+            var borderRight = ParseSide(style, dimensions, isPx, (PropertyNames.BorderRightWidth, PropertyNames.BorderRightStyle, PropertyNames.BorderRightColor));
+            var borderBottom = ParseSide(style, dimensions, isPx, (PropertyNames.BorderBottomWidth, PropertyNames.BorderBottomStyle, PropertyNames.BorderBottomColor), RenderMode.Vertical);
 
-            var radius = HtmlBorderRadius.Parse(style, dimensions);
+            var radius = HtmlBorderRadius.Parse(style, dimensions, isPx);
 
             return new HtmlBorder
             {

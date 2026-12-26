@@ -9,13 +9,13 @@ namespace com.etsoo.HtmlUtils
     /// </summary>
     public readonly record struct HtmlBorderRadius(HtmlVector2 TopLeft, HtmlVector2 TopRight, HtmlVector2 BottomLeft, HtmlVector2 BottomRight)
     {
-        private static HtmlVector2? ParsePoint(ICssStyleDeclaration style, IRenderDimensions dimensions, string name)
+        private static HtmlVector2? ParsePoint(ICssStyleDeclaration style, IRenderDimensions dimensions, string name, bool isPx)
         {
             var raw = style.GetProperty(name)?.RawValue;
             if (raw is CssRadiusValue<ICssValue> pt)
             {
-                var rx = pt.Width.GetPixelF(dimensions, RenderMode.Horizontal);
-                var ry = pt.Height.GetPixelF(dimensions, RenderMode.Vertical);
+                var rx = pt.Width.GetSizeF(isPx, dimensions, RenderMode.Horizontal);
+                var ry = pt.Height.GetSizeF(isPx, dimensions, RenderMode.Vertical);
 
                 if (rx.HasValue || ry.HasValue)
                 {
@@ -26,12 +26,12 @@ namespace com.etsoo.HtmlUtils
             return null;
         }
 
-        public static HtmlBorderRadius? Parse(ICssStyleDeclaration style, IRenderDimensions dimensions)
+        public static HtmlBorderRadius? Parse(ICssStyleDeclaration style, IRenderDimensions dimensions, bool isPx = true)
         {
-            var topLeft = ParsePoint(style, dimensions, PropertyNames.BorderTopLeftRadius);
-            var topRight = ParsePoint(style, dimensions, PropertyNames.BorderTopRightRadius);
-            var bottomLeft = ParsePoint(style, dimensions, PropertyNames.BorderBottomLeftRadius);
-            var bottomRight = ParsePoint(style, dimensions, PropertyNames.BorderBottomRightRadius);
+            var topLeft = ParsePoint(style, dimensions, PropertyNames.BorderTopLeftRadius, isPx);
+            var topRight = ParsePoint(style, dimensions, PropertyNames.BorderTopRightRadius, isPx);
+            var bottomLeft = ParsePoint(style, dimensions, PropertyNames.BorderBottomLeftRadius, isPx);
+            var bottomRight = ParsePoint(style, dimensions, PropertyNames.BorderBottomRightRadius, isPx);
 
             if(topLeft == null && topRight == null && bottomLeft == null && bottomRight == null)
             {

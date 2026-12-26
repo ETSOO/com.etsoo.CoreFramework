@@ -1,10 +1,14 @@
-﻿using AngleSharp.Css;
+﻿using AngleSharp;
+using AngleSharp.Css;
 using AngleSharp.Css.Dom;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
+using AngleSharp.Io;
 using com.etsoo.HtmlIO;
 using com.etsoo.HtmlUtils;
 using com.etsoo.Utils;
+using Google.Api;
+using System.Reflection.Metadata;
 
 namespace Tests.Utils
 {
@@ -88,15 +92,34 @@ namespace Tests.Utils
         [TestMethod]
         public async Task ExternalLocalAboutLinkLoadTests()
         {
-            var html = """<html><head><link href="etsoo.css" rel="stylesheet" /></head><body></body></html>""";
+            var html = """<html><head><link href="etsoo.css" rel="stylesheet" /></head><body><img src="etsoo.png"/></body></html>""";
             await using var stream = SharedUtils.GetStream(html);
-            var doc = await HtmlParserExtended.CreateWithCssAndDownloadAsync(stream, "D:\\Etsoo\\com.etsoo.EasyPdf\\com.etsoo.EasyPdf.Tests\\Resources\\html\\");
+
+            var downloaded = 0;
+            var doc = await HtmlParserExtended.CreateWithCssAndDownloadAsync(stream, "D:\\Etsoo\\com.etsoo.EasyPdf\\com.etsoo.EasyPdf.Tests\\Resources\\html\\", async (evt) =>
+            {
+                if (evt.Response == null) return;
+                downloaded++;
+            });
+
+            doc.Context.GetDownloads<IHtmlImageElement>();
+
             await doc.WaitForReadyAsync();
+
             var downloads = doc.GetDownloads();
             var docStyle = doc.DocumentElement.ComputeCurrentStyle();
             Assert.AreEqual(1, doc.StyleSheets.Length);
             Assert.AreEqual(1, downloads.Count());
             Assert.IsGreaterThanOrEqualTo(10, docStyle.Length);
+
+            var img = doc.GetElementsByTagName("img")[0] as IHtmlImageElement;
+
+            var url = img?.GetImageSource()?.Url;
+            Assert.IsNotNull(url);
+
+            await img!.LoadAsync(url);
+
+            Assert.AreEqual(2, downloaded);
         }
 
         [TestMethod]
@@ -205,7 +228,7 @@ namespace Tests.Utils
 
             await doc.ManipulateElementsAsync<IHtmlImageElement>("img", async (img) =>
             {
-                var imgRect = img.GetBoundingRect();
+                var imgRect = img.GetBoundingRect(true);
                 sizes.Add(imgRect);
 
                 await Task.CompletedTask;
@@ -233,7 +256,7 @@ namespace Tests.Utils
             var div = doc.GetElementsByTagName("div")[0] as IHtmlDivElement;
             Assert.IsNotNull(div);
 
-            var rect = div.GetBoundingRect(null, 80, 20);
+            var rect = div.GetBoundingRect(true, null, 80, 20);
             var rect1 = rect.TransformedRect;
             Assert.IsNotNull(rect1);
             Assert.AreEqual(2, rect.Transforms?.Length);
@@ -252,7 +275,7 @@ namespace Tests.Utils
         [TestMethod]
         public async Task BorderTests()
         {
-            var html = """<html><head><style>.watermark{border-left-width: 2px; border: 1px solid #ff0000; border-top: 2px; border-radius: 4px}</style></head><body><div class="watermark">ETSOO &#174; (亿速思维 &#174;) 2026</div></body></html>""";
+            var html = """<html><head><style>.watermark{border-left-width: 2px; border: 1px solid #ff0000; border-top: 3pt; border-radius: 4px}</style></head><body><div class="watermark">ETSOO &#174; (亿速思维 &#174;) 2026</div></body></html>""";
             await using var stream = SharedUtils.GetStream(html);
             var doc = await HtmlParserExtended.CreateWithCssAsync(stream);
 
@@ -263,11 +286,15 @@ namespace Tests.Utils
             var border = HtmlBorder.Parse(style, new HtmlRenderDimensions(HtmlSharedUtils.DefaultDeviceWidth, HtmlSharedUtils.DefaultDeviceHeight, HtmlSharedUtils.DefaultFontSize));
 
             Assert.AreEqual(1, border.Left.Width);
-            Assert.AreEqual(2, border.Top.Width);
+            Assert.AreEqual(4, border.Top.Width);
             Assert.IsTrue(border.HasBorder);
             Assert.IsFalse(border.SameStyle);
             Assert.AreEqual(4, border.Radius?.TopLeft.X);
             Assert.AreEqual(4, border.Radius?.Size);
+
+            var borderPT = HtmlBorder.Parse(style, new HtmlRenderDimensions(HtmlSharedUtils.DefaultDeviceWidth, HtmlSharedUtils.DefaultDeviceHeight, HtmlSharedUtils.DefaultFontSize), false);
+            Assert.AreEqual(3, borderPT.Top.Width);
+            Assert.AreEqual(3, borderPT.Radius?.TopLeft.X);
         }
 
         [TestMethod]
@@ -279,7 +306,7 @@ namespace Tests.Utils
             var img = doc.GetElementsByTagName("img").First() as IHtmlImageElement;
             Assert.IsNotNull(img);
 
-            var rect = img.GetBoundingRect();
+            var rect = img.GetBoundingRect(true);
             var css = img.ComputeStyle();
             var width = HtmlSharedUtils.DefaultDeviceWidth;
             Assert.AreEqual(0.85f, css.GetFloatValue(PropertyNames.Opacity));
