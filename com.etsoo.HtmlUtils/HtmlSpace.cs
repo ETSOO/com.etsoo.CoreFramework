@@ -72,12 +72,21 @@ namespace com.etsoo.HtmlUtils
             return Parse(style, dimensions, (PropertyNames.Padding, PropertyNames.PaddingLeft, PropertyNames.PaddingTop, PropertyNames.PaddingRight, PropertyNames.PaddingBottom), isPx);
         }
 
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        /// <param name="value">Same space</param>
         public HtmlSpace(float? value = null)
             : this(value, value, value, value)
         {
         }
 
-        public HtmlSpace(float horizontal, float vertical)
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        /// <param name="vertical">Vertical space</param>
+        /// <param name="horizontal">Horizontal space</param>
+        public HtmlSpace(float vertical, float horizontal)
             : this(horizontal, vertical, horizontal, vertical)
         {
         }
