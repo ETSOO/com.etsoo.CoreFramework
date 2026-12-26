@@ -9,13 +9,12 @@ namespace com.etsoo.HtmlUtils
     /// </summary>
     public class HtmlBoundingRect : DomRect
     {
-        public double ActualWidth { get; set; }
-        public double ActualHeight { get; set; }
-        public HtmlSpace Padding { get; set; }
-        public HtmlSpace Margin { get; set; }
-        public required HtmlBorder Border { get; set; }
+        public float? FontSize { get; init; }
+        public HtmlSpace Padding { get; init; }
+        public HtmlSpace Margin { get; init; }
+        public required HtmlBorder Border { get; init; }
 
-        public ICssTransformFunctionValue[]? Transforms { get; set; }
-        public DomRect? TransformedRect { get; set; }
+        public ICssTransformFunctionValue[]? Transforms { get; init; }
+        public DomRect? TransformedRect { get; init; }
     }
 }

@@ -220,7 +220,9 @@ namespace com.etsoo.HtmlUtils
 
             var renderDevice = element.GetRenderDevice() ?? CreateRenderDevice();
 
-            var fontSize = style.GetPixel(PropertyNames.FontSize) ?? renderDevice.FontSize;
+            var fontSize = style.GetSizeF(PropertyNames.FontSize, isPx);
+            var fontSizeValue = fontSize ?? renderDevice.FontSize;
+
             double pWidth, pHeight;
 
             if (position == CssKeywords.Fixed)
@@ -266,7 +268,7 @@ namespace com.etsoo.HtmlUtils
                 }
             }
 
-            var pDimentions = new HtmlRenderDimensions(pWidth, pHeight, fontSize);
+            var pDimentions = new HtmlRenderDimensions(pWidth, pHeight, fontSizeValue);
 
             var space = HtmlSpace.ParsePosition(style, pDimentions, isPx);
 
@@ -284,16 +286,6 @@ namespace com.etsoo.HtmlUtils
 
             var border = HtmlBorder.Parse(style, pDimentions, isPx);
 
-            var boxSizing = style.GetBoxSizing();
-
-            var actualWidth = width;
-            var actualHeight = height;
-            if (boxSizing != CssKeywords.BorderBox)
-            {
-                actualWidth += padding.Left.GetValueOrDefault() + padding.Right.GetValueOrDefault() + border.Left.Width + border.Right.Width;
-                actualHeight += padding.Top.GetValueOrDefault() + padding.Bottom.GetValueOrDefault() + border.Top.Width + border.Bottom.Width;
-            }
-
             var transform = style.GetTransform();
 
             var transforms = new List<ICssTransformFunctionValue>();
@@ -303,9 +295,8 @@ namespace com.etsoo.HtmlUtils
             {
                 var source = new StringSource(transform);
 
-                var dimensions = new HtmlRenderDimensions(actualWidth, actualHeight, fontSize);
-
-                var transformOrigin = new Vector2((float)(actualWidth / 2), (float)(actualHeight / 2));
+                var dimensions = new HtmlRenderDimensions(width, height, fontSizeValue);
+                var transformOrigin = new Vector2((float)(width / 2), (float)(height / 2));
 
                 var originValue = style.GetProperty(PropertyNames.TransformOrigin)?.RawValue;
                 if (originValue is CssPoint2D origin)
@@ -334,18 +325,18 @@ namespace com.etsoo.HtmlUtils
 
                 if (matrix != null)
                 {
-                    transformed = GetTransformedBounds(new DomRect(x, y, actualWidth, actualHeight), matrix, transformOrigin);
+                    transformed = GetTransformedBounds(new DomRect(x, y, width, height), matrix, transformOrigin);
                 }
             }
 
             var rect = new HtmlBoundingRect
             {
+                FontSize = fontSize,
+
                 X = x,
                 Y = y,
                 Width = width,
                 Height = height,
-                ActualWidth = actualWidth,
-                ActualHeight = actualHeight,
 
                 Padding = padding,
                 Margin = margin,
