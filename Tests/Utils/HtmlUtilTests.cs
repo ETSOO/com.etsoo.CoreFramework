@@ -3,12 +3,9 @@ using AngleSharp.Css;
 using AngleSharp.Css.Dom;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
-using AngleSharp.Io;
 using com.etsoo.HtmlIO;
 using com.etsoo.HtmlUtils;
 using com.etsoo.Utils;
-using Google.Api;
-using System.Reflection.Metadata;
 
 namespace Tests.Utils
 {
@@ -270,6 +267,62 @@ namespace Tests.Utils
             Assert.AreEqual(716.64, rect1.Y.Round());
             Assert.AreEqual(70.71, rect1.Width.Round());
             Assert.AreEqual(70.71, rect1.Height.Round());
+        }
+
+        [TestMethod]
+        public async Task DefaultValueTests()
+        {
+            var html = """<html><body><p>Hello</p><h1>H1</h1><h3>H3</h3><h5>H5</h5><hr/></body></html>""";
+            await using var stream = SharedUtils.GetStream(html);
+            var doc = await HtmlParserExtended.CreateWithCssAsync(stream);
+
+            var device = doc.DocumentElement.GetRenderDevice()!;
+
+            var body = doc.GetElementsByTagName("body")[0];
+            var bodyStyle = body.ComputeCurrentStyle();
+            Assert.AreEqual("block", bodyStyle.GetDisplay());
+            Assert.AreEqual("8px", bodyStyle.GetMarginTop());
+
+            var p = doc.GetElementsByTagName("p")[0];
+            var pStyle = p.ComputeCurrentStyle();
+            var pMargin = pStyle.GetPixel(PropertyNames.MarginTop);
+            var pMarginP = pStyle.GetSizeF(PropertyNames.MarginTop, false);
+            Assert.AreEqual(device.FontSize, pMargin);
+            Assert.AreEqual((float)(device.FontSize * 0.75), pMarginP);
+
+            var h1 = doc.GetElementsByTagName("h1")[0];
+            var h1Style = h1.ComputeCurrentStyle();
+            var h1FontSize = h1Style.GetPixel(PropertyNames.FontSize);
+            var h1Margin = h1Style.GetPixel(PropertyNames.MarginTop);
+            Assert.AreEqual(device.FontSize * 2, h1FontSize);
+            Assert.AreEqual(h1FontSize * 0.67, h1Margin);
+
+            var h3 = doc.GetElementsByTagName("h3")[0];
+            var h3Style = h3.ComputeCurrentStyle();
+
+            var h3Rect = h3.GetBoundingRect(true);
+            Assert.IsTrue(h3Rect.Padding.IsEmpty);
+
+            // Default values
+            // https://github.com/AngleSharp/AngleSharp.Css/blob/main/src/AngleSharp.Css/CssDefaultStyleSheetProvider.cs
+            var h3FontSize = h3Style.GetPixel(PropertyNames.FontSize).GetValueOrDefault().Round();
+            var h3Margin = h3Style.GetPixel(PropertyNames.MarginTop)?.Round();
+            Assert.AreEqual(device.FontSize * 1.17, h3FontSize);
+            Assert.AreEqual(h3FontSize, Math.Round(h3Rect.FontSize.GetValueOrDefault(), 2));
+            Assert.AreEqual((h3FontSize * 0.83).Round(), h3Margin);
+            Assert.AreEqual(h3Margin, Math.Round(h3Rect.Margin.Top.GetValueOrDefault(), 2));
+
+            var h5 = doc.GetElementsByTagName("h5")[0];
+            var h5Style = h5.ComputeCurrentStyle();
+            var h5FontSize = h5Style.GetPixel(PropertyNames.FontSize).GetValueOrDefault().Round();
+            var h5Margin = h5Style.GetPixel(PropertyNames.MarginTop).GetValueOrDefault().Round();
+            Assert.AreEqual((device.FontSize * 0.83).Round(), h5FontSize);
+            Assert.AreEqual((h5FontSize * 1.5).Round(), h5Margin);
+
+            var hr = doc.GetElementsByTagName("hr")[0];
+            var hrStyle = hr.ComputeCurrentStyle();
+            var hrMargin = hrStyle.GetPixel(PropertyNames.MarginTop);
+            Assert.AreEqual(device.FontSize * 0.5, hrMargin);
         }
 
         [TestMethod]

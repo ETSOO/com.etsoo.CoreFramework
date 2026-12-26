@@ -32,6 +32,11 @@ namespace com.etsoo.HtmlUtils
         }
 
         /// <summary>
+        /// Is all parts are null or not
+        /// </summary>
+        public readonly bool IsEmpty => Left == null && Top == null && Right == null && Bottom == null;
+
+        /// <summary>
         /// Parse position
         /// </summary>
         /// <param name="style">Style from ComputeCurrentStyle</param>
